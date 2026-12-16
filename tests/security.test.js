@@ -189,6 +189,13 @@ test("identifiants invalides : écartés ou régénérés", () => {
   assert.strictEqual(hist[0].playersCount, 0);
 });
 
+test("groupes de joueurs : niveaux enregistrés validés (1-5, joueurs du groupe uniquement)", () => {
+  const [g] = sanitizePlayerGroups([{ id: 7, name: "Mardi", players: ["Léa", "Marc", "__proto__"], levels: { Léa: 5, Marc: 9, Inconnu: 2, __proto__: 1, "<img>": 4 } }]);
+  assert.deepStrictEqual(plain(g.levels), { Léa: 5 });
+  const [old] = sanitizePlayerGroups([{ id: 8, name: "Jeudi", players: ["A"] }]);
+  assert.ok(!("levels" in old), "ancien groupe sans niveaux : inchangé");
+});
+
 test("clés inconnues retirées (racine et tournoi)", () => {
   // JSON.parse crée une vraie clé "__proto__" (comme un lien de partage forgé).
   const rot = sanitizeRotationState(JSON.parse('{"p":"A","evil":"x","__proto__":{"polluted":true}}'));
