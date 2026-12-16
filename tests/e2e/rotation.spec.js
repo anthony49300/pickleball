@@ -246,6 +246,45 @@ test("export du classement en image : librairie chargée seulement au premier ex
   expectNoProblems(problems);
 });
 
+test("groupe enregistré avec les niveaux : retrouvés après « Tout réinitialiser », puis en Tournoi", async ({ page }) => {
+  await addPlayers(page, PLAYERS.slice(0, 4));
+  // Julien 1, Marc 5, Sophie 4 (Antoine reste au niveau neutre 3).
+  for (const [name, level] of [["Julien", 1], ["Marc", 5], ["Sophie", 4]]) {
+    await page.locator(`#playerChips .chip[data-player="${name}"]`).click();
+    await page.locator(`#sheetLevels .lvl[data-level="${level}"]`).click();
+    await page.locator("#playerSheet button[data-close-sheet]").click();
+  }
+  const openFold = (sel) => page.locator(sel).evaluate(d => { d.open = true; });
+  await openFold("#playerGroupsDetails");
+  await page.locator("#newGroupName").fill("Mardi soir");
+  await page.locator("#savePlayerGroupBtn").click();
+  await expect(page.locator("#playerGroupsList")).toContainText("niveaux enregistrés");
+
+  // Tout réinitialiser efface les niveaux, pas les groupes.
+  await page.locator("#moreMenuBtn").click();
+  await page.locator("#resetAllBtn").click();
+  await confirmModal(page);
+  await expect(page.locator("#playerChips .chip")).toHaveCount(0);
+
+  await openFold("#playerGroupsDetails");
+  await page.locator("#playerGroupsList .load-group-btn").click();
+  const dots = (name) => page.locator(`#playerChips .chip[data-player="${name}"] .lv i.on`);
+  await expect(dots("Julien")).toHaveCount(1);
+  await expect(dots("Marc")).toHaveCount(5);
+  await expect(dots("Sophie")).toHaveCount(4);
+  await expect(dots("Antoine")).toHaveCount(3);
+
+  // Import en Tournoi : chaque équipe reçoit la moyenne arrondie de ses deux
+  // joueurs (Antoine 3 & Julien 1 -> 2 ; Marc 5 & Sophie 4 -> 5).
+  await page.goto("tournoi.html");
+  await openFold("#autoFormTeamsDetails");
+  await page.locator("#importGroupSelect").selectOption({ label: "Mardi soir (4 joueurs)" });
+  await page.locator("#importGroupBtn").click();
+  await expect(page.locator("#teamChips .chip")).toHaveCount(2);
+  expect(await page.evaluate(() => ({ ...window.__PT_TEAM_LEVELS__ }))).toEqual({ 0: 2, 1: 5 });
+  expectNoProblems(problems);
+});
+
 test("chaque écran : aucune erreur, rien ne dépasse en largeur", async ({ page }) => {
   await addPlayers(page, [...PLAYERS, "Inès", "Karim-Alexandre de la Fontaine"]);
   await generate(page);
