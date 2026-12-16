@@ -84,6 +84,19 @@ test("tournoi complet : poules, renommage, forfait, phase finale, consolante, cl
   expectNoProblems(problems);
 });
 
+test("Annuler : équipe retirée (avec son niveau)", async ({ page }) => {
+  await addTeams(page, TEAMS.slice(0, 3));
+  await page.locator("#teamChips .chip").nth(1).click();
+  await page.locator('#teamSheet .lvl[data-level="5"]').click();
+  await page.locator("#teamSheetRemove").click();
+  await expect(page.locator("#teamChips .chip")).toHaveCount(2);
+  await page.locator("#appToast .toast-action").click();
+  await expect(page.locator("#teamChips .chip")).toHaveCount(3);
+  await expect(page.locator("#teamChips .chip").nth(1)).toContainText("Chloé & David");
+  await expect(page.locator("#teamChips .chip").nth(1).locator(".lv i.on")).toHaveCount(5);
+  expectNoProblems(problems);
+});
+
 test("rechargement et lien de partage : le tournoi et ses scores sont retrouvés", async ({ page, browser }) => {
   await addTeams(page, TEAMS.slice(0, 6));
   await page.locator("#generatePools").click();

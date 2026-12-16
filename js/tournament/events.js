@@ -820,9 +820,17 @@ if (elTournamentHistoryList) {
         }
       }
     } else if (e.target.classList.contains("del-tournament-hist-btn")) {
-      history = history.filter(x => x.id !== id);
+      const index = history.findIndex(x => x.id === id);
+      if (index === -1) return;
+      const [removed] = history.splice(index, 1);
       localStorage.setItem(TOURNAMENT_HISTORY_KEY, JSON.stringify(history));
       renderTournamentHistory(history);
+      offerUndo("Tournoi supprimé de l'historique", () => {
+        const current = getTournamentHistory();
+        current.splice(Math.min(index, current.length), 0, removed);
+        localStorage.setItem(TOURNAMENT_HISTORY_KEY, JSON.stringify(current));
+        renderTournamentHistory(current);
+      });
     }
   });
 }

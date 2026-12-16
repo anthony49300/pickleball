@@ -246,6 +246,55 @@ test("export du classement en image : librairie chargée seulement au premier ex
   expectNoProblems(problems);
 });
 
+test("Annuler : joueur retiré, nouvelle session, session et groupe supprimés", async ({ page }) => {
+  const undo = () => page.locator("#appToast .toast-action").click();
+
+  // Joueur retiré (avec son niveau et son départ prévu).
+  await addPlayers(page, PLAYERS);
+  await page.locator('#playerChips .chip[data-player="Marc"]').click();
+  await page.locator('#sheetLevels .lvl[data-level="5"]').click();
+  await page.locator("#sheetEnd").fill("4");
+  await page.locator("#sheetRemove").click();
+  await expect(page.locator('#playerChips .chip[data-player="Marc"]')).toHaveCount(0);
+  await undo();
+  await expect(page.locator('#playerChips .chip[data-player="Marc"] .lv i.on')).toHaveCount(5);
+  await expect(page.locator('#playerChips .chip[data-player="Marc"] .chip-tag')).toHaveText("jusqu'à T4");
+
+  // Nouvelle session : la session précédente revient, planning et scores compris.
+  await typeStepper(page, "rounds", 4);
+  await generate(page);
+  await scoreRound(page, 0);
+  const planning = await scheduleText(page);
+  await goTo(page, "historique");
+  await page.locator("#saveToHistory").click();
+  await goTo(page, "preparer");
+  await page.locator("#newSessionBtn").click();
+  await confirmModal(page);
+  await expect(page.locator("#schedule .round")).toHaveCount(0);
+  await undo();
+  await goTo(page, "jouer");
+  expect(await scheduleText(page)).toEqual(planning);
+  await expect(page.locator('#schedule .round[data-round="0"] .score-input').first()).toHaveValue("11");
+
+  // Session supprimée de l'historique.
+  await goTo(page, "historique");
+  await page.locator(".del-hist-btn").click();
+  await expect(page.locator(".load-hist-btn")).toHaveCount(0);
+  await undo();
+  await expect(page.locator(".load-hist-btn")).toHaveCount(1);
+
+  // Groupe supprimé.
+  await goTo(page, "preparer");
+  await page.locator("#playerGroupsDetails").evaluate(d => { d.open = true; });
+  await page.locator("#newGroupName").fill("Jeudi");
+  await page.locator("#savePlayerGroupBtn").click();
+  await page.locator(".del-group-btn").click();
+  await expect(page.locator(".del-group-btn")).toHaveCount(0);
+  await undo();
+  await expect(page.locator("#playerGroupsList")).toContainText("Jeudi");
+  expectNoProblems(problems);
+});
+
 test("groupe enregistré avec les niveaux : retrouvés après « Tout réinitialiser », puis en Tournoi", async ({ page }) => {
   await addPlayers(page, PLAYERS.slice(0, 4));
   // Julien 1, Marc 5, Sophie 4 (Antoine reste au niveau neutre 3).

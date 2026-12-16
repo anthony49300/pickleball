@@ -123,7 +123,13 @@ function loadHtml2Canvas() {
 }
 
 let toastTimer = null;
-function showToast(message, duration = 2400) {
+/**
+ * @param {string} message
+ * @param {number} [duration] - en ms
+ * @param {{label: string, onClick: Function}} [action] - bouton dans le message
+ *   (ex. « Annuler ») ; un clic l'exécute et ferme le message
+ */
+function showToast(message, duration = 2400, action = null) {
   let el = document.getElementById("appToast");
   if (!el) {
     el = document.createElement("div");
@@ -134,12 +140,34 @@ function showToast(message, duration = 2400) {
     document.body.appendChild(el);
   }
   el.textContent = message;
+  el.classList.toggle("has-action", !!action);
+  if (action) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "toast-action";
+    btn.textContent = action.label;
+    btn.addEventListener("click", () => {
+      clearTimeout(toastTimer);
+      el.hidden = true;
+      action.onClick();
+    }, { once: true });
+    el.append(btn);
+  }
   // Relance l'animation d'apparition même si un toast est déjà affiché.
   el.hidden = true;
   void el.offsetWidth;
   el.hidden = false;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { el.hidden = true; }, duration);
+}
+
+/**
+ * Message « … — Annuler » après une action qui efface quelque chose sans
+ * confirmation (joueur retiré, session supprimée de l'historique...) :
+ * `restore` remet les choses comme avant. Affiché 6 secondes.
+ */
+function offerUndo(message, restore) {
+  showToast(message, 6000, { label: "Annuler", onClick: restore });
 }
 
 /**
