@@ -238,6 +238,9 @@ L'application peut être utilisée :
 
 ## Questions fréquentes
 
+**Comment découvrir l'application sans toucher à ma vraie session ?**
+Menu ⋮ > **Essayer la démo** (ou le bouton « Essayer avec des joueurs fictifs » quand la liste de joueurs est vide) : 10 joueurs fictifs, un planning déjà commencé et 8 équipes côté Tournoi. Tout ce qui est fait pendant la démo est rangé à part ; **Quitter la démo** (bandeau en haut) l'efface et ramène exactement vos données.
+
 **J'ai retiré un joueur ou supprimé une session par erreur, est-ce rattrapable ?**
 Oui : retirer un joueur ou une équipe, supprimer une session ou un tournoi de l'historique, supprimer un groupe ou démarrer une « Nouvelle session » affiche pendant 6 secondes un message avec un bouton **Annuler**, qui remet tout comme avant (niveau et arrivée/départ du joueur, planning et scores de la session...).
 
@@ -269,6 +272,7 @@ Chaque fichier est servi depuis le cache de l'appareil, et une version plus réc
 
 ## Notes techniques
 
+- **Stockage** : toutes les données passent par `appStorage` (`js/shared/storage.js`) plutôt que directement par `localStorage`. En mode démo, elles sont rangées sous des clés préfixées `pb_demo:`, jamais mélangées aux vraies.
 - **Mode hors ligne** : `service-worker.js` (à la racine) met en cache tous les fichiers listés dans `PRECACHE_URLS`. **Tout nouveau fichier du site doit y être ajouté**, sinon il ne sera disponible hors ligne qu'après avoir été chargé une première fois. Le service worker n'est enregistré qu'en http(s) (pas en `file://`) et pas dans l'APK Android, qui embarque déjà ses fichiers (voir `js/shared/pwa.js`).
 - **Polices** : fichiers woff2 dans `fonts/`, déclarés dans `css/fonts.css`, sous licence SIL Open Font License 1.1 (voir `fonts/OFL.txt`).
 - **Tests** :

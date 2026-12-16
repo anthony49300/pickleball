@@ -20,6 +20,8 @@ window.addEventListener("DOMContentLoaded", () => {
   // partagé écrase ce qui était éventuellement déjà en cours sur cet appareil.
   const params = new URLSearchParams(window.location.search);
   const sharedData = params.get("d");
+  // Mode démo sans tournoi de démo encore enregistré : équipes à créer.
+  const demoNeedsSeed = isDemoMode() && !sharedData && !appStorage.getItem(TOURNAMENT_STORAGE_KEY);
 
   if (sharedData) {
     // Retire "?d=..." de l'URL une fois appliqué (sans recharger la page) :
@@ -44,6 +46,13 @@ window.addEventListener("DOMContentLoaded", () => {
     }
   } else {
     loadTournamentState();
+  }
+
+  // Démo (voir js/shared/storage.js) : 8 équipes fictives, prêtes à être
+  // réparties en poules.
+  if (demoNeedsSeed) {
+    elTeams.value = ["Camille & Hugo", "Inès & Jules", "Léa & Malik", "Nina & Oscar", "Paul & Zoé", "Rose & Sami", "Théo & Lina", "Yanis & Clara"].join("\n");
+    autoSaveTournamentState();
   }
 
   updateTeamCountBadge();
