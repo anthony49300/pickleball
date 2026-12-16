@@ -102,7 +102,7 @@ Si vous rejouez souvent avec les mêmes personnes (ex. un groupe fixe du mardi s
 - La **recharger** la prochaine fois, sans tout retaper.
 - La **supprimer** si elle n'est plus utile.
 
-Ces groupes ne contiennent que des noms, pas de scores ni de réglages, et ne sont jamais effacés par « Tout réinitialiser » (voir plus bas).
+Un groupe garde les noms et le **niveau** de chaque joueur (s'il a été changé) : rechargé, il remet ces niveaux, sans avoir à les ressaisir chaque semaine. Importé en mode Tournoi, chaque équipe reçoit la moyenne des niveaux de ses deux joueurs. Les groupes ne contiennent ni scores ni réglages, et ne sont jamais effacés par « Tout réinitialiser » (voir plus bas).
 
 ---
 

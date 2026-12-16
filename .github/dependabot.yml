@@ -1,0 +1,40 @@
+# Mises à jour automatiques des dépendances : GitHub ouvre chaque semaine des
+# pull requests (testées par « Tests & Lint » et « Tests navigateur »), à
+# relire puis fusionner. Les actions épinglées par SHA (voir test.yml) sont
+# mises à jour SHA et commentaire de version compris.
+version: 2
+updates:
+  # Outils de développement et de build (package.json / package-lock.json) :
+  # ESLint, Playwright, Capacitor. Rien de tout ça n'est embarqué dans le site.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Europe/Paris
+    # Une version publiée depuis moins de 7 jours n'est pas proposée (laisse le
+    # temps à un éventuel paquet compromis d'être retiré).
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    groups:
+      # Correctifs et mises à jour mineures regroupés en une seule PR.
+      outils-mineurs:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: "Dépendances"
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Europe/Paris
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: "Actions GitHub"
