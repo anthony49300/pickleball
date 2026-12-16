@@ -70,7 +70,8 @@ function renderPlayerChips() {
   const totalRounds = totalRoundsValue();
 
   if (!players.length) {
-    elPlayerChips.innerHTML = `<p class="hint">Aucun joueur pour l'instant. Tapez un nom ci-dessous, ou chargez un groupe enregistré.</p>`;
+    elPlayerChips.innerHTML = `<p class="hint">Aucun joueur pour l'instant. Tapez un nom ci-dessous, ou chargez un groupe enregistré.</p>`
+      + (isDemoMode() ? "" : `<button type="button" class="secondary" id="tryDemoBtn">Essayer avec des joueurs fictifs</button>`);
     return;
   }
 
@@ -189,6 +190,10 @@ function onSheetKeydown(e) {
 
 if (elPlayerChips) {
   elPlayerChips.addEventListener("click", (e) => {
+    if (e.target.closest("#tryDemoBtn")) {
+      window.location.href = demoUrl();
+      return;
+    }
     const chip = e.target.closest(".chip");
     if (chip) openPlayerSheet(chip.dataset.player, chip);
   });
@@ -237,10 +242,19 @@ if (elPlayerSheet) {
   btnSheetRemove.addEventListener("click", () => {
     if (!sheetPlayer) return;
     const name = sheetPlayer;
+    // Pour « Annuler » : liste d'origine, présence et niveau du joueur.
+    const before = elPlayers.value;
+    const presence = ownValue(window.__PB_PRESENCE__, name);
+    const level = ownValue(window.__PB_LEVELS__, name);
     const remaining = parsePlayers(elPlayers.value).filter(n => n !== name);
     sheetReturnFocus = null;
     closePlayerSheet();
     writePlayers(remaining);
-    showToast(`${name} retiré de la session`);
+    offerUndo(`${name} retiré de la session`, () => {
+      if (presence) window.__PB_PRESENCE__[name] = presence;
+      if (level != null) window.__PB_LEVELS__[name] = level;
+      writePlayers(parsePlayers(before));
+      showToast(`${name} de retour dans la session`);
+    });
   });
 }

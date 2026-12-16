@@ -1013,6 +1013,35 @@ input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; marg
   animation: toast-in 0.2s ease-out;
 }
 @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } }
+.toast.has-action { display: flex; align-items: center; gap: 14px; padding: 6px 6px 6px 16px; text-align: left; }
+.toast-action {
+  flex: none;
+  padding: 7px 14px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  font-weight: 700;
+}
+.toast[hidden] { display: none; }
+
+/* Bandeau du mode démo (voir js/shared/storage.js). */
+.demo-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 14px;
+  padding: 8px 16px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 0.84rem;
+  font-weight: 600;
+  text-align: center;
+}
+.demo-banner button { padding: 5px 12px; font-size: 0.82rem; background: var(--on-accent); color: var(--accent); border: 0; }
+#tryDemoBtn { margin-top: 10px; }
 
 /* Tours provisoires (formats montante-descendante et mexicano). */
 .provisional-note {

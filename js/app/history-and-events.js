@@ -7,7 +7,7 @@
 function getHistory() {
   try {
     // Relu depuis localStorage : nettoyé comme un lien de partage (voir sanitize.js).
-    return sanitizeRotationHistory(JSON.parse(localStorage.getItem("pb_history") || "[]"));
+    return sanitizeRotationHistory(JSON.parse(appStorage.getItem("pb_history") || "[]"));
   } catch {
     return [];
   }
@@ -40,7 +40,7 @@ function saveToHistory() {
 
   history.unshift(newItem);
   history = history.slice(0, 20);
-  localStorage.setItem("pb_history", JSON.stringify(history));
+  appStorage.setItem("pb_history", JSON.stringify(history));
   renderHistory(history);
 }
 
@@ -93,9 +93,17 @@ if (elHistoryList) {
         }
       }
     } else if (e.target.classList.contains("del-hist-btn")) {
-      history = history.filter(x => x.id !== id);
-      localStorage.setItem("pb_history", JSON.stringify(history));
+      const index = history.findIndex(x => x.id === id);
+      if (index === -1) return;
+      const [removed] = history.splice(index, 1);
+      appStorage.setItem("pb_history", JSON.stringify(history));
       renderHistory(history);
+      offerUndo("Session supprimée de l'historique", () => {
+        const current = getHistory();
+        current.splice(Math.min(index, current.length), 0, removed);
+        appStorage.setItem("pb_history", JSON.stringify(current));
+        renderHistory(current);
+      });
     }
   });
 }
@@ -109,7 +117,7 @@ if (btnClearHistory) {
       { title: "Vider l'historique ?", confirmText: "Vider l'historique", icon: "🗑️" }
     );
     if (confirmed) {
-      localStorage.removeItem("pb_history");
+      appStorage.removeItem("pb_history");
       renderHistory();
     }
   });
@@ -136,9 +144,9 @@ if (btnResetAll) {
     );
     if (!confirmed) return;
 
-    localStorage.removeItem("pb_autosave");
-    localStorage.removeItem("pb_history");
-    localStorage.removeItem(PAIR_MEMORY_KEY);
+    appStorage.removeItem("pb_autosave");
+    appStorage.removeItem("pb_history");
+    appStorage.removeItem(PAIR_MEMORY_KEY);
 
     // Réinitialise l'état en mémoire
     window.__PB_SCORES__ = Object.create(null);
@@ -262,6 +270,10 @@ if (btnNewSession) {
     );
     if (!confirmed) return;
 
+    // Pour « Annuler » : la session complète, planning compris (voir
+    // savedPlanForState), rechargée telle quelle par loadState.
+    const previous = JSON.parse(JSON.stringify(getCurrentState()));
+
     window.__PB_SCORES__ = Object.create(null);
     window.__PB_PRESENCE__ = Object.create(null);
     window.__PB_HIDDEN_ROUNDS__ = [];
@@ -278,7 +290,12 @@ if (btnNewSession) {
     autoSaveState();
     renderPairMemoryInfo();
     showScreen("preparer");
-    showToast("Nouvelle session prête : générez les matchs");
+    offerUndo("Nouvelle session prête : générez les matchs", () => {
+      loadState(previous);
+      autoSaveState();
+      renderPairMemoryInfo();
+      showToast("Session précédente rétablie");
+    });
   });
 }
 

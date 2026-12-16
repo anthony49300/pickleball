@@ -91,7 +91,7 @@ function renderIndividualPlayerLevels() {
 function renderImportGroupOptions() {
   let groups = [];
   try {
-    groups = sanitizePlayerGroups(JSON.parse(localStorage.getItem("pb_player_groups") || "[]"));
+    groups = sanitizePlayerGroups(JSON.parse(appStorage.getItem("pb_player_groups") || "[]"));
   } catch {
     groups = [];
   }

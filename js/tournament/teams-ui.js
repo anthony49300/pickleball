@@ -216,8 +216,15 @@ if (elTeamSheet) {
     sheetTeamId = null;
     elTeamSheet.hidden = true;
     document.removeEventListener("keydown", onTeamSheetKeydown);
+    // Pour « Annuler » : lignes d'équipes et niveaux d'avant.
+    const linesBefore = teamLines();
+    const levelsBefore = Object.assign(Object.create(null), window.__PT_TEAM_LEVELS__);
     removeTeamLine(lineIdx);
     elAddTeamInput?.focus();
-    showToast(`${name} retirée`);
+    offerUndo(`${name} retirée`, () => {
+      window.__PT_TEAM_LEVELS__ = levelsBefore;
+      writeTeamLines(linesBefore);
+      showToast(`${name} de retour`);
+    });
   });
 }

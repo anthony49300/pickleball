@@ -451,7 +451,15 @@ function sanitizePlayerGroups(raw) {
     let id = Number.isSafeInteger(g.id) && g.id > 0 ? g.id : null;
     if (id === null || usedIds.has(id)) id = Date.now() + out.length;
     usedIds.add(id);
-    out.push({ id, name: g.name.slice(0, SANITIZE_LIMITS.nameLength), players });
+    const group = { id, name: g.name.slice(0, SANITIZE_LIMITS.nameLength), players };
+    // Niveaux des joueurs du groupe (1-5), enregistrés avec lui : seuls ceux
+    // d'un joueur du groupe sont gardés.
+    if (g.levels !== undefined) {
+      const levels = cleanLevelsByName(g.levels);
+      for (const name of Object.keys(levels)) if (!players.includes(name)) delete levels[name];
+      group.levels = levels;
+    }
+    out.push(group);
   }
   return out;
 }
