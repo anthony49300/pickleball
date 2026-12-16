@@ -947,6 +947,193 @@ function scheduleRotations(players, numCourts, numRounds, seedText, options, pre
   };
 }
 
+// =============================================================================
+// FORMATS « MONTANTE-DESCENDANTE » ET « MEXICANO »
+// =============================================================================
+// Contrairement au format équilibré (scheduleRotations), chaque tour dépend des
+// résultats du tour précédent :
+// - montante-descendante : les terrains sont classés (terrain 1 = le plus
+//   haut) ; les gagnants d'un terrain montent d'un cran, les perdants
+//   descendent (les gagnants du terrain 1 et les perdants du dernier restent),
+//   puis les équipes sont reformées sur chaque terrain en évitant de rejouer
+//   avec le même partenaire ;
+// - mexicano : avant chaque tour, les joueurs sont classés par points marqués
+//   (puis victoires, puis niveau) et regroupés par 4 dans cet ordre, le
+//   meilleur groupe sur le terrain 1 ; dans chaque groupe, le 1er et le 4e
+//   affrontent le 2e et le 3e.
+// Les pauses suivent la même règle que le format équilibré (pickBenchesFair).
+// Un tour dont un tour précédent n'a pas encore tous ses scores est calculé
+// quand même, mais marqué provisoire (result.provisional[r]) : il changera
+// avec les scores manquants. Les tours déjà commencés (au moins un score) sont
+// passés en tours figés, comme pour scheduleRotations, et ne changent plus.
+
+/** Formats de session : "equilibre" (scheduleRotations) ou dynamiques. */
+function isDynamicFormat(format) {
+  return format === "montante" || format === "mexicano";
+}
+
+/**
+ * Parmi les 3 façons de former 2 équipes avec 4 joueurs, celle qui répète le
+ * moins de partenaires déjà vus, à égalité dans l'ordre de préférence donné.
+ */
+function splitGroupOfFour(group, teammateCount, preferences) {
+  let best = null;
+  let bestRepeats = Infinity;
+  for (const [i, j, k, l] of preferences) {
+    const t1 = [group[i], group[j]];
+    const t2 = [group[k], group[l]];
+    const repeats = getCount(teammateCount, pairKey(t1[0], t1[1])) + getCount(teammateCount, pairKey(t2[0], t2[1]));
+    if (repeats < bestRepeats) {
+      best = [t1, t2];
+      bestRepeats = repeats;
+    }
+  }
+  return best;
+}
+
+/**
+ * Planning d'une session en format montante-descendante ou mexicano. Mêmes
+ * paramètres et même forme de résultat que scheduleRotations, plus
+ * `scoresStore` (scores saisis, qui déterminent les tours suivants) et, dans
+ * le résultat, `provisional` (un booléen par tour).
+ * @param {"montante"|"mexicano"} format
+ */
+function scheduleDynamicFormat(format, players, numCourts, numRounds, seedText, options, presenceMap, frozenRounds = [], levelsMap = {}, scoresStore = {}) {
+  const rng = makeRng(seedText);
+  players = players.map(p => p.trim()).filter(Boolean);
+  if (players.length < 4) throw new Error("Il faut au moins 4 joueurs.");
+
+  // Répartition préférée dans chaque groupe de 4 (indices dans le groupe) :
+  // mexicano, 1er et 4e contre 2e et 3e ; montante-descendante, mélange des
+  // joueurs montés et descendus. Les autres répartitions servent à éviter
+  // de rejouer avec le même partenaire.
+  const splits = format === "mexicano"
+    ? [[0, 3, 1, 2], [0, 2, 1, 3], [0, 1, 2, 3]]
+    : [[0, 2, 1, 3], [0, 3, 1, 2], [0, 1, 2, 3]];
+
+  const lvl = p => ownValue(levelsMap, p) ?? 3;
+  // Ordre de départ : niveau décroissant, égalités départagées par la graine.
+  const seeded = shuffled(players, rng);
+  const seedIndex = new Map(seeded.map((p, i) => [p, i]));
+  let ladder = [...seeded].sort((a, b) => lvl(b) - lvl(a) || seedIndex.get(a) - seedIndex.get(b));
+
+  const benchQueue = [...seeded];
+  const teammateCount = new Map();
+  const opponentCount = new Map();
+  const playsCount = new Map();
+  const benchCount = new Map();
+  const benchPairCounts = new Map();
+  const points = new Map();
+  const wins = new Map();
+
+  const rounds = [];
+  const benches = [];
+  const absents = [];
+  const provisional = [];
+  let lastBenched = new Set();
+  let uncertain = false;
+
+  const asScore = v => (typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 99 ? v : null);
+
+  for (let r = 0; r < numRounds; r++) {
+    const roundNumber = r + 1;
+    const active = players.filter(p => {
+      const pres = ownValue(presenceMap, p);
+      return !pres || (roundNumber >= pres.start && roundNumber <= pres.end);
+    });
+    absents.push(players.filter(p => !active.includes(p)));
+    provisional.push(uncertain);
+
+    let matches;
+    let benched;
+    const frozen = frozenRounds[r];
+    if (frozen) {
+      matches = frozen.matches;
+      benched = frozen.benched;
+      // Même mise à jour de la file des pauses que pickBenchesFair.
+      for (const p of active) if (!benchQueue.includes(p)) benchQueue.push(p);
+      for (const p of benched) {
+        const idx = benchQueue.indexOf(p);
+        if (idx !== -1) benchQueue.splice(idx, 1);
+        benchQueue.push(p);
+      }
+      for (let i = 0; i < benched.length; i++) {
+        for (let j = i + 1; j < benched.length; j++) incCount(benchPairCounts, pairKey(benched[i], benched[j]));
+      }
+    } else {
+      const courts = Math.min(numCourts, Math.floor(active.length / 4));
+      benched = pickBenchesFair(active, active.length - 4 * courts, benchQueue, lastBenched, options.avoidB2B, benchPairCounts, benchCount);
+      const playing = active.filter(p => !benched.includes(p));
+      let order;
+      if (format === "mexicano") {
+        order = [...playing].sort((a, b) =>
+          (points.get(b) ?? 0) - (points.get(a) ?? 0) ||
+          (wins.get(b) ?? 0) - (wins.get(a) ?? 0) ||
+          lvl(b) - lvl(a) ||
+          seedIndex.get(a) - seedIndex.get(b));
+      } else {
+        order = ladder.filter(p => playing.includes(p));
+      }
+      matches = [];
+      for (let c = 0; c < courts; c++) {
+        const group = order.slice(4 * c, 4 * c + 4);
+        matches.push(splitGroupOfFour(group, teammateCount, splits));
+      }
+    }
+
+    for (const [t1, t2] of matches) {
+      if (t1.length === 2) incCount(teammateCount, pairKey(t1[0], t1[1]));
+      if (t2.length === 2) incCount(teammateCount, pairKey(t2[0], t2[1]));
+      for (const x of t1) for (const y of t2) incCount(opponentCount, pairKey(x, y));
+      for (const p of [...t1, ...t2]) incCount(playsCount, p);
+    }
+    for (const p of benched) incCount(benchCount, p);
+    lastBenched = new Set(benched);
+    rounds.push(matches);
+    benches.push(benched);
+
+    // Résultats du tour : points et victoires (mexicano), montées et
+    // descentes (montante-descendante). Sans score, ou à égalité, l'équipe 1
+    // est comptée provisoirement comme gagnante.
+    const results = matches.map((match, m) => {
+      const sc = readMatchScore(scoresStore, r, m, match);
+      const s1 = asScore(sc?.["1"]);
+      const s2 = asScore(sc?.["2"]);
+      if (s1 === null || s2 === null || s1 === s2) {
+        uncertain = true;
+        return { winners: match[0], losers: match[1] };
+      }
+      match[0].forEach(p => incCount(points, p, s1));
+      match[1].forEach(p => incCount(points, p, s2));
+      const team1Wins = s1 > s2;
+      (team1Wins ? match[0] : match[1]).forEach(p => incCount(wins, p));
+      return team1Wins ? { winners: match[0], losers: match[1] } : { winners: match[1], losers: match[0] };
+    });
+
+    if (format === "montante" && results.length) {
+      // Nouveaux terrains : gagnants du terrain d'en dessous + perdants de
+      // celui du dessus (terrain 1 : ses gagnants restent ; dernier : ses
+      // perdants restent).
+      const last = results.length - 1;
+      const newOrder = [];
+      results.forEach((_, c) => {
+        const fromAbove = c === 0 ? results[0].winners : results[c - 1].losers;
+        const fromBelow = c === last ? results[last].losers : results[c + 1].winners;
+        newOrder.push(...fromAbove, ...fromBelow);
+      });
+      // Les joueurs qui n'ont pas joué gardent leur place dans l'échelle.
+      const playingSet = new Set(newOrder);
+      let k = 0;
+      ladder = ladder.map(p => (playingSet.has(p) ? newOrder[k++] : p));
+    }
+  }
+
+  return {
+    rounds, benches, absents, provisional,
+    stats: { teammateCount, opponentCount, playsCount, benchCount, singlesCount: new Map() }
+  };
+}
+
 /**
  * Retire d'un compteur la part venant de la mémoire des semaines précédentes
  * (voir scheduleRotations, paramètre priorCounts) pour ne garder que ce qui a

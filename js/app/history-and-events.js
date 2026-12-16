@@ -305,6 +305,9 @@ if (btnNewSession) {
         // Gagnant, état du terrain et alerte d'égalité (au pickleball une partie
         // ne se termine jamais à égalité : c'est sans doute une erreur de saisie).
         refreshMatchCard(e.target.closest(".match-card"));
+        // Montante-descendante et mexicano : les tours suivants dépendent
+        // de ce score.
+        if (isDynamicFormat(window.__PB_SCHEDULE_INPUTS__?.format)) recomputeDynamicSchedule(r);
       }
 
       // Frise des tours, bouton "Tour suivant", badge de l'onglet Jouer...

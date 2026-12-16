@@ -246,6 +246,43 @@ test("export du classement en image : librairie chargée seulement au premier ex
   expectNoProblems(problems);
 });
 
+for (const [format, rule] of [["mexicano", "classés par points"], ["montante", "gagnants montent"]]) {
+  test(`format ${format} : tours suivants provisoires, mis à jour par les scores, conservés au rechargement`, async ({ page }) => {
+    await addPlayers(page, PLAYERS);
+    await typeStepper(page, "rounds", 4);
+    await page.locator("#sessionFormat").selectOption(format);
+    await expect(page.locator("#sessionFormatHint")).toContainText(rule);
+    await generate(page);
+
+    const round = (r) => page.locator(`#schedule .round[data-round="${r}"]`);
+    await expect(round(0)).not.toHaveClass(/is-provisional/);
+    await expect(round(1)).toHaveClass(/is-provisional/);
+    await expect(round(0).locator(".next-card")).toContainText("provisoire");
+
+    // Scores du tour 1 : l'équipe 1 de chaque match gagne (11 à x).
+    await scoreRound(page, 0);
+    await expect(round(1)).not.toHaveClass(/is-provisional/);
+    await expect(round(2)).toHaveClass(/is-provisional/);
+    await expect(round(0).locator(".next-card")).not.toContainText("provisoire");
+
+    const [first, second] = await page.evaluate(() => window.__PB_LAST_RESULT__.rounds.slice(0, 2));
+    const court1Next = second[0].flat().sort();
+    const expected = format === "mexicano"
+      ? first.flatMap(match => match[0]).sort()            // les 4 gagnants (11 points)
+      : [...first[0][0], ...first[1][0]].sort();           // gagnants des terrains 1 et 2
+    expect(court1Next).toEqual(expected);
+
+    // Rechargement : même format, même planning.
+    const planning = await scheduleText(page);
+    await page.reload();
+    await goTo(page, "jouer");
+    expect(await scheduleText(page)).toEqual(planning);
+    await goTo(page, "preparer");
+    await expect(page.locator("#sessionFormat")).toHaveValue(format);
+    expectNoProblems(problems);
+  });
+}
+
 test("chaque écran : aucune erreur, rien ne dépasse en largeur", async ({ page }) => {
   await addPlayers(page, [...PLAYERS, "Inès", "Karim-Alexandre de la Fontaine"]);
   await generate(page);

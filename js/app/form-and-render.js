@@ -234,6 +234,83 @@ function refreshMatchCard(card) {
   if (tieWarning) tieWarning.hidden = !tie;
 }
 
+const tagList = (names, extraClass = "") => `<div class="tags">${names.map(n => `<span class="tag${extraClass}">${escapeHtml(n)}</span>`).join("")}</div>`;
+
+/** Carte « Ensuite » d'un tour : aperçu du tour suivant (provisoire ou non). */
+function buildNextCardHtml(result, idx, courtCustomNames) {
+  const { rounds, benches, provisional } = result;
+  const next = rounds[idx + 1];
+  if (!next) {
+    return `<div class="next-card"><span class="eyebrow">Dernier tour</span><span class="subtle">Le classement final est dans l'onglet Classement.</span></div>`;
+  }
+  const isProvisional = !!provisional?.[idx + 1];
+  return `<div class="next-card${isProvisional ? " is-provisional" : ""}">
+          <span class="eyebrow">Ensuite · tour ${Number(idx) + 2}${isProvisional ? " · provisoire" : ""}</span>
+          ${next.map((m, mIdx) => `<div class="next-row"><span class="next-court">${escapeHtml(courtCustomNames[mIdx] ? courtCustomNames[mIdx] : `T${mIdx + 1}`)}</span><span>${escapeHtml(m[0].join(" & "))} <em>contre</em> ${escapeHtml(m[1].join(" & "))}</span></div>`).join("")}
+          ${benches[idx + 1]?.length ? `<div class="next-row"><span class="next-court">Pause</span><span>${escapeHtml(benches[idx + 1].join(", "))}</span></div>` : ""}
+        </div>`;
+}
+
+/**
+ * Un tour du planning : joueurs en pause et absents, cartes de match, aperçu
+ * du tour suivant. Un tour provisoire (formats montante-descendante et
+ * mexicano, voir scheduleDynamicFormat) porte une mention : il changera avec
+ * les scores des tours précédents.
+ */
+function buildRoundHtml(result, idx, courtCustomNames) {
+  const { rounds, benches, absents, provisional } = result;
+  const matches = rounds[idx];
+  const courtLabel = (mIdx) => courtCustomNames[mIdx] || `Terrain ${mIdx + 1}`;
+  const bench = benches[idx] || [];
+  const absent = absents[idx] || [];
+  const isProvisional = !!provisional?.[idx];
+  const benchHtml = `
+      <div class="bench-card">
+        <div class="bench-group"><span class="eyebrow">En pause</span>${bench.length ? tagList(bench) : `<span class="subtle">Personne ce tour-ci</span>`}</div>
+        ${absent.length ? `<div class="bench-group"><span class="eyebrow">Absents</span>${tagList(absent, " is-absent")}</div>` : ""}
+      </div>`;
+
+  const courtsHtml = matches.length
+    ? matches.map((m, mIdx) => buildMatchCard(m, idx, mIdx, courtLabel(mIdx), readMatchScore(window.__PB_SCORES__, idx, mIdx, m))).join("")
+    : `<p class="subtle">Pas assez de joueurs disponibles pour un match ce tour-ci.</p>`;
+
+  const provisionalNote = isProvisional
+    ? `<p class="provisional-note">Provisoire : ce tour dépend des scores des tours précédents et se mettra à jour quand ils seront saisis.</p>`
+    : "";
+
+  return `
+      <div class="round${isProvisional ? " is-provisional" : ""}" data-round="${Number(idx)}" hidden>
+        ${provisionalNote}
+        <div class="play-grid">
+          ${benchHtml}
+          <div class="courts">${courtsHtml}</div>
+          ${buildNextCardHtml(result, idx, courtCustomNames)}
+        </div>
+      </div>`;
+}
+
+/**
+ * Formats dynamiques : redessine les tours qui suivent `fromRound` (et
+ * l'aperçu « Ensuite » de ce tour), sans toucher aux champs du tour en cours
+ * de saisie (pas de perte de focus ni d'appui perdu).
+ */
+function refreshRoundsAfter(fromRound) {
+  const result = window.__PB_LAST_RESULT__;
+  if (!result) return;
+  const courtCustomNames = parseCourtNames();
+  const current = elSchedule.querySelector(`.round[data-round="${Number(fromRound)}"] .next-card`);
+  if (current) current.outerHTML = buildNextCardHtml(result, fromRound, courtCustomNames);
+  for (let idx = fromRound + 1; idx < result.rounds.length; idx++) {
+    const el = elSchedule.querySelector(`.round[data-round="${idx}"]`);
+    if (!el) continue;
+    const wasHidden = el.hidden;
+    el.outerHTML = buildRoundHtml(result, idx, courtCustomNames);
+    const fresh = elSchedule.querySelector(`.round[data-round="${idx}"]`);
+    fresh.hidden = wasHidden;
+    fresh.querySelectorAll(".match-card").forEach(refreshMatchCard);
+  }
+}
+
 /**
  * Construit tous les tours du planning (un seul est affiché à la fois, voir
  * showRound dans navigation.js) ainsi que les diagnostics d'équité.
@@ -242,45 +319,12 @@ function render(result, players, numCourts, numRounds) {
   elSchedule.innerHTML = "";
   if (elDiag) elDiag.innerHTML = "";
 
-  const { rounds, benches, absents, stats } = result;
+  const { rounds, stats } = result;
   const courtCustomNames = parseCourtNames();
-  const courtLabel = (mIdx) => courtCustomNames[mIdx] || `Terrain ${mIdx + 1}`;
 
   elMeta.textContent = `${players.length} joueurs · ${numCourts} terrain${numCourts > 1 ? "s" : ""} · ${numRounds} tour${numRounds > 1 ? "s" : ""}`;
 
-  const tagList = (names, extraClass = "") => `<div class="tags">${names.map(n => `<span class="tag${extraClass}">${escapeHtml(n)}</span>`).join("")}</div>`;
-
-  elSchedule.innerHTML = rounds.map((matches, idx) => {
-    const bench = benches[idx] || [];
-    const absent = absents[idx] || [];
-    const benchHtml = `
-      <div class="bench-card">
-        <div class="bench-group"><span class="eyebrow">En pause</span>${bench.length ? tagList(bench) : `<span class="subtle">Personne ce tour-ci</span>`}</div>
-        ${absent.length ? `<div class="bench-group"><span class="eyebrow">Absents</span>${tagList(absent, " is-absent")}</div>` : ""}
-      </div>`;
-
-    const courtsHtml = matches.length
-      ? matches.map((m, mIdx) => buildMatchCard(m, idx, mIdx, courtLabel(mIdx), readMatchScore(window.__PB_SCORES__, idx, mIdx, m))).join("")
-      : `<p class="subtle">Pas assez de joueurs disponibles pour un match ce tour-ci.</p>`;
-
-    const next = rounds[idx + 1];
-    const nextHtml = next
-      ? `<div class="next-card">
-          <span class="eyebrow">Ensuite · tour ${idx + 2}</span>
-          ${next.map((m, mIdx) => `<div class="next-row"><span class="next-court">${escapeHtml(courtCustomNames[mIdx] ? courtCustomNames[mIdx] : `T${mIdx + 1}`)}</span><span>${escapeHtml(m[0].join(" & "))} <em>contre</em> ${escapeHtml(m[1].join(" & "))}</span></div>`).join("")}
-          ${benches[idx + 1]?.length ? `<div class="next-row"><span class="next-court">Pause</span><span>${escapeHtml(benches[idx + 1].join(", "))}</span></div>` : ""}
-        </div>`
-      : `<div class="next-card"><span class="eyebrow">Dernier tour</span><span class="subtle">Le classement final est dans l'onglet Classement.</span></div>`;
-
-    return `
-      <div class="round" data-round="${idx}" hidden>
-        <div class="play-grid">
-          ${benchHtml}
-          <div class="courts">${courtsHtml}</div>
-          ${nextHtml}
-        </div>
-      </div>`;
-  }).join("");
+  elSchedule.innerHTML = rounds.map((_, idx) => buildRoundHtml(result, idx, courtCustomNames)).join("");
 
   elSchedule.querySelectorAll(".match-card").forEach(refreshMatchCard);
 
