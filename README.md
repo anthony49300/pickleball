@@ -238,6 +238,9 @@ L'application peut être utilisée :
 
 ## Questions fréquentes
 
+**J'ai retiré un joueur ou supprimé une session par erreur, est-ce rattrapable ?**
+Oui : retirer un joueur ou une équipe, supprimer une session ou un tournoi de l'historique, supprimer un groupe ou démarrer une « Nouvelle session » affiche pendant 6 secondes un message avec un bouton **Annuler**, qui remet tout comme avant (niveau et arrivée/départ du joueur, planning et scores de la session...).
+
 **Est-ce que je peux revenir en arrière si je me trompe dans un score ?**
 Oui, il suffit de modifier la valeur saisie (− / + ou clavier) : le classement et les statistiques se recalculent immédiatement. Les flèches ou la frise des tours permettent de revenir sur un tour précédent.
 

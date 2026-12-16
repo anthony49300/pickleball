@@ -1013,6 +1013,18 @@ input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; marg
   animation: toast-in 0.2s ease-out;
 }
 @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } }
+.toast.has-action { display: flex; align-items: center; gap: 14px; padding: 6px 6px 6px 16px; text-align: left; }
+.toast-action {
+  flex: none;
+  padding: 7px 14px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  font-weight: 700;
+}
+.toast[hidden] { display: none; }
 
 /* Bannière « Nouvelle version disponible » (voir js/shared/pwa.js) : même
    emplacement que les messages, mais reste affichée jusqu'au choix. */

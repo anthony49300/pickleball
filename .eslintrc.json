@@ -204,6 +204,7 @@
     "MAX_SHARED_DATA_LENGTH": "readonly",
     "newSessionId": "readonly",
     "nextPowerOfTwo": "readonly",
+    "offerUndo": "readonly",
     "ownValue": "readonly",
     "paintScoreCard": "readonly",
     "PAIR_MEMORY_KEY": "readonly",

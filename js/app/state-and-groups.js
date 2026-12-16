@@ -504,9 +504,17 @@ if (elPlayerGroupsList) {
         showToast(`Groupe « ${group.name} » chargé : ${group.players.length} joueurs`);
       }
     } else if (btn.classList.contains("del-group-btn")) {
-      const filtered = groups.filter(g => g.id !== id);
-      savePlayerGroupsToStorage(filtered);
+      const index = groups.findIndex(g => g.id === id);
+      if (index === -1) return;
+      const [removed] = groups.splice(index, 1);
+      savePlayerGroupsToStorage(groups);
       renderPlayerGroups();
+      offerUndo(`Groupe « ${removed.name} » supprimé`, () => {
+        const current = getPlayerGroups();
+        current.splice(Math.min(index, current.length), 0, removed);
+        savePlayerGroupsToStorage(current);
+        renderPlayerGroups();
+      });
     }
   });
 }
