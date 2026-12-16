@@ -57,6 +57,7 @@ const PRECACHE_URLS = [
 
   "js/shared/version.js",
   "js/shared/sanitize.js",
+  "js/shared/storage.js",
   "js/shared/modal.js",
   "js/shared/theme.js",
   "js/shared/ui-controls.js",

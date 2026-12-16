@@ -42,7 +42,7 @@ function getTournamentState() {
  */
 function autoSaveTournamentState() {
   try {
-    localStorage.setItem(TOURNAMENT_STORAGE_KEY, JSON.stringify(getTournamentState()));
+    appStorage.setItem(TOURNAMENT_STORAGE_KEY, JSON.stringify(getTournamentState()));
     if (elAutosaveBadge) {
       elAutosaveBadge.classList.remove("save-badge-error");
       elAutosaveBadge.innerHTML = `<i aria-hidden="true"></i><span>Enregistré</span>`;
@@ -155,7 +155,7 @@ function showTournamentImportClampedWarning() {
 function loadTournamentState() {
   let state;
   try {
-    state = JSON.parse(localStorage.getItem(TOURNAMENT_STORAGE_KEY) || "null");
+    state = JSON.parse(appStorage.getItem(TOURNAMENT_STORAGE_KEY) || "null");
   } catch {
     state = null;
   }
@@ -182,7 +182,7 @@ function loadTournamentState() {
 function getTournamentHistory() {
   try {
     // Relu depuis localStorage : nettoyé comme un lien de partage (voir sanitize.js).
-    return sanitizeTournamentHistory(JSON.parse(localStorage.getItem(TOURNAMENT_HISTORY_KEY) || "[]"));
+    return sanitizeTournamentHistory(JSON.parse(appStorage.getItem(TOURNAMENT_HISTORY_KEY) || "[]"));
   } catch {
     return [];
   }
@@ -224,7 +224,7 @@ function saveTournamentToHistory() {
 
   history.unshift(newItem);
   const trimmedHistory = history.slice(0, 20);
-  localStorage.setItem(TOURNAMENT_HISTORY_KEY, JSON.stringify(trimmedHistory));
+  appStorage.setItem(TOURNAMENT_HISTORY_KEY, JSON.stringify(trimmedHistory));
   renderTournamentHistory(trimmedHistory);
   return true;
 }

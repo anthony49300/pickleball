@@ -76,7 +76,7 @@ function pulseSaveBadge() {
  */
 function autoSaveState() {
   const state = getCurrentState();
-  localStorage.setItem("pb_autosave", JSON.stringify(state));
+  appStorage.setItem("pb_autosave", JSON.stringify(state));
   recordPairMemory();
   pulseSaveBadge();
 }
@@ -96,7 +96,7 @@ const PAIR_MEMORY_MAX = 6;
 
 function getPairMemory() {
   try {
-    return sanitizePairMemory(JSON.parse(localStorage.getItem(PAIR_MEMORY_KEY) || "[]"));
+    return sanitizePairMemory(JSON.parse(appStorage.getItem(PAIR_MEMORY_KEY) || "[]"));
   } catch {
     return [];
   }
@@ -129,7 +129,7 @@ function recordPairMemory() {
     memory.length = Math.min(memory.length, PAIR_MEMORY_MAX);
   }
   try {
-    localStorage.setItem(PAIR_MEMORY_KEY, JSON.stringify(memory));
+    appStorage.setItem(PAIR_MEMORY_KEY, JSON.stringify(memory));
   } catch {
     // Stockage plein ou indisponible : la mémoire est un plus, pas bloquant.
   }
@@ -408,14 +408,14 @@ function loadState(rawState, report = {}) {
 
 function getPlayerGroups() {
   try {
-    return sanitizePlayerGroups(JSON.parse(localStorage.getItem("pb_player_groups") || "[]"));
+    return sanitizePlayerGroups(JSON.parse(appStorage.getItem("pb_player_groups") || "[]"));
   } catch {
     return [];
   }
 }
 
 function savePlayerGroupsToStorage(groups) {
-  localStorage.setItem("pb_player_groups", JSON.stringify(groups));
+  appStorage.setItem("pb_player_groups", JSON.stringify(groups));
 }
 
 function renderPlayerGroups() {

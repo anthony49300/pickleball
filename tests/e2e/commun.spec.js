@@ -40,6 +40,52 @@ for (const pageName of ["index.html", "tournoi.html"]) {
   });
 }
 
+test("démo : joueurs fictifs sur les deux pages, vraies données intactes en sortant", async ({ page }) => {
+  const problems = watchPage(page);
+  await page.goto("index.html");
+  // Vraie session de l'appareil.
+  await page.locator("#addPlayerInput").fill("Vrai1, Vrai2, Vrai3, Vrai4");
+  await page.locator("#addPlayerInput").press("Enter");
+  await expect(page.locator("#playerChips .chip")).toHaveCount(4);
+  const realSave = await page.evaluate(() => localStorage.getItem("pb_autosave"));
+
+  // Lancement depuis le menu ⋮.
+  await page.locator("#moreMenuBtn").click();
+  await page.locator("#demoMenuBtn").click();
+  await expect(page.locator(".demo-banner")).toBeVisible();
+  await expect(page).not.toHaveURL(/demo=1/);
+  await page.locator('[data-screen-tab="preparer"]').click();
+  await expect(page.locator("#playerChips .chip")).toHaveCount(10);
+  await page.locator('[data-screen-tab="jouer"]').click();
+  await expect(page.locator('#schedule .round[data-round="0"] .score-input').first()).toHaveValue("11");
+  expect(await page.evaluate(() => localStorage.getItem("pb_autosave"))).toBe(realSave);
+
+  // La démo suit la navigation vers le Tournoi.
+  await page.goto("tournoi.html");
+  await expect(page.locator(".demo-banner")).toBeVisible();
+  await expect(page.locator("#teamChips .chip")).toHaveCount(8);
+
+  // Quitter la démo : retour aux vraies données, plus aucune donnée de démo.
+  await page.locator("#leaveDemoBtn").click();
+  await expect(page.locator(".demo-banner")).toHaveCount(0);
+  await expect(page.locator("#teamChips .chip")).toHaveCount(0);
+  await page.goto("index.html");
+  await expect(page.locator(".demo-banner")).toHaveCount(0);
+  await page.locator('[data-screen-tab="preparer"]').click();
+  await expect(page.locator("#playerChips .chip")).toHaveCount(4);
+  await expect(page.locator('#playerChips .chip[data-player="Vrai1"]')).toBeVisible();
+  const leftovers = await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith("pb_demo:")));
+  expect(leftovers).toEqual([]);
+  expectNoProblems(problems);
+});
+
+test("démo : proposée quand la liste de joueurs est vide", async ({ page }) => {
+  await page.goto("index.html");
+  await page.locator("#tryDemoBtn").click();
+  await expect(page.locator(".demo-banner")).toBeVisible();
+  await expect(page.locator("#tryDemoBtn")).toHaveCount(0);
+});
+
 test.describe("hors ligne", () => {
   test.use({ serviceWorkers: "allow" });
 

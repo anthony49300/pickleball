@@ -94,7 +94,7 @@ btnImportGroup.addEventListener("click", async () => {
 
   let groups = [];
   try {
-    groups = sanitizePlayerGroups(JSON.parse(localStorage.getItem("pb_player_groups") || "[]"));
+    groups = sanitizePlayerGroups(JSON.parse(appStorage.getItem("pb_player_groups") || "[]"));
   } catch {
     groups = [];
   }
@@ -809,7 +809,7 @@ if (elTournamentHistoryList) {
       }
     } else if (e.target.classList.contains("del-tournament-hist-btn")) {
       history = history.filter(x => x.id !== id);
-      localStorage.setItem(TOURNAMENT_HISTORY_KEY, JSON.stringify(history));
+      appStorage.setItem(TOURNAMENT_HISTORY_KEY, JSON.stringify(history));
       renderTournamentHistory(history);
     }
   });
@@ -836,7 +836,7 @@ if (btnClearTournamentHistory) {
       { title: "Vider l'historique ?", confirmText: "Vider l'historique", icon: "🗑️" }
     );
     if (confirmed) {
-      localStorage.removeItem(TOURNAMENT_HISTORY_KEY);
+      appStorage.removeItem(TOURNAMENT_HISTORY_KEY);
       renderTournamentHistory();
     }
   });
@@ -859,8 +859,8 @@ if (btnResetTournament) {
     if (!confirmed) return;
 
     window.__PT_RESETTING__ = true;
-    localStorage.removeItem(TOURNAMENT_STORAGE_KEY);
-    localStorage.removeItem(TOURNAMENT_HISTORY_KEY);
+    appStorage.removeItem(TOURNAMENT_STORAGE_KEY);
+    appStorage.removeItem(TOURNAMENT_HISTORY_KEY);
     window.location.replace(window.location.pathname);
   });
 }

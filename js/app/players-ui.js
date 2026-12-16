@@ -70,7 +70,8 @@ function renderPlayerChips() {
   const totalRounds = totalRoundsValue();
 
   if (!players.length) {
-    elPlayerChips.innerHTML = `<p class="hint">Aucun joueur pour l'instant. Tapez un nom ci-dessous, ou chargez un groupe enregistré.</p>`;
+    elPlayerChips.innerHTML = `<p class="hint">Aucun joueur pour l'instant. Tapez un nom ci-dessous, ou chargez un groupe enregistré.</p>`
+      + (isDemoMode() ? "" : `<button type="button" class="secondary" id="tryDemoBtn">Essayer avec des joueurs fictifs</button>`);
     return;
   }
 
@@ -189,6 +190,10 @@ function onSheetKeydown(e) {
 
 if (elPlayerChips) {
   elPlayerChips.addEventListener("click", (e) => {
+    if (e.target.closest("#tryDemoBtn")) {
+      window.location.href = demoUrl();
+      return;
+    }
     const chip = e.target.closest(".chip");
     if (chip) openPlayerSheet(chip.dataset.player, chip);
   });
