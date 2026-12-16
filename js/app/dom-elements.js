@@ -18,6 +18,8 @@ const elBeamWidth = document.getElementById("beamWidth");
 const elPartnerK = document.getElementById("partnerK");
 const elSquare = document.getElementById("squareRepeats");
 const elAvoidB2B = document.getElementById("avoidB2B");
+const elSessionFormat = document.getElementById("sessionFormat");
+const elSessionFormatHint = document.getElementById("sessionFormatHint");
 const elPairMemory = document.getElementById("pairMemory");
 const elPairMemoryInfo = document.getElementById("pairMemoryInfo");
 

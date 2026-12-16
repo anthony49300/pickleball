@@ -26,6 +26,7 @@ function getCurrentState() {
     sp: !!window.__PB_SEED_PINNED__,
     sid: window.__PB_SESSION_ID__ || null,
     bv: window.__PB_BENCH_VERSION__,
+    fmt: elSessionFormat ? elSessionFormat.value : "equilibre",
     pl: savedPlanForState(),
     sc: window.__PB_SCORES__ || {},
     pr: window.__PB_PRESENCE__ || {},
@@ -241,21 +242,33 @@ function generateSession(preserveScores = true) {
     // Juste après un chargement (aucun planning affiché), c'est le planning
     // enregistré avec la session qui est rejoué, en entier : voir
     // savedPlanForState.
+    const format = currentSessionFormat();
     let frozenRounds = [];
     if (preserveScores && window.__PB_LAST_RESULT__) {
       frozenRounds = getFrozenRounds(window.__PB_LAST_RESULT__, window.__PB_SCORES__);
     } else if (preserveScores && window.__PB_SAVED_PLAN__) {
       const plan = window.__PB_SAVED_PLAN__;
-      frozenRounds = plan.r.map((matches, i) => ({ matches, benched: plan.b[i] || [] }));
+      // Formats montante-descendante et mexicano : seuls les tours commencés
+      // sont figés, les suivants dépendent des scores et sont recalculés.
+      frozenRounds = isDynamicFormat(format)
+        ? getFrozenRounds({ rounds: plan.r, benches: plan.b }, window.__PB_SCORES__)
+        : plan.r.map((matches, i) => ({ matches, benched: plan.b[i] || [] }));
     }
 
-    // Mémoire des semaines précédentes (voir PAIR_MEMORY_KEY), si activée.
-    const priorCounts = elPairMemory && elPairMemory.checked
+    // Mémoire des semaines précédentes (voir PAIR_MEMORY_KEY), si activée
+    // (format équilibré seulement : les autres formats forment les équipes
+    // selon les résultats).
+    const priorCounts = !isDynamicFormat(format) && elPairMemory && elPairMemory.checked
       ? buildPriorCounts(getPreviousSessionsMemory())
       : null;
 
-    const result = scheduleRotations(players, numCourts, numRounds, seedText, options, window.__PB_PRESENCE__, frozenRounds, window.__PB_LEVELS__, priorCounts);
+    const result = isDynamicFormat(format)
+      ? scheduleDynamicFormat(format, players, numCourts, numRounds, seedText, options, window.__PB_PRESENCE__, frozenRounds, window.__PB_LEVELS__, window.__PB_SCORES__)
+      : scheduleRotations(players, numCourts, numRounds, seedText, options, window.__PB_PRESENCE__, frozenRounds, window.__PB_LEVELS__, priorCounts);
     window.__PB_LAST_RESULT__ = result;
+    // Réglages de cette génération : les formats dynamiques recalculent les
+    // tours suivants à chaque score (voir recomputeDynamicSchedule).
+    window.__PB_SCHEDULE_INPUTS__ = { format, players, numCourts, numRounds, seedText, options };
     // Le planning vit désormais dans __PB_LAST_RESULT__ (voir savedPlanForState).
     window.__PB_SAVED_PLAN__ = null;
 
@@ -269,6 +282,49 @@ function generateSession(preserveScores = true) {
       elError.textContent = e?.message ?? String(e);
     }
   }
+}
+
+/** Format de session choisi (voir scheduleDynamicFormat, algorithm.js). */
+function currentSessionFormat() {
+  return elSessionFormat ? elSessionFormat.value : "equilibre";
+}
+
+const SESSION_FORMAT_HINTS = {
+  equilibre: "Partenaires et adversaires répartis pour que chacun joue avec et contre un maximum de joueurs.",
+  montante: "Terrain 1 = le plus haut. À chaque tour, les gagnants montent d'un terrain et les perdants descendent ; les équipes sont reformées sur chaque terrain.",
+  mexicano: "Avant chaque tour, les joueurs sont classés par points marqués et regroupés par 4 : le 1er et le 4e contre le 2e et le 3e."
+};
+
+function updateSessionFormatHint() {
+  if (!elSessionFormatHint) return;
+  const format = currentSessionFormat();
+  elSessionFormatHint.textContent = SESSION_FORMAT_HINTS[format] +
+    (isDynamicFormat(format) ? " Les tours suivants s'affichent en provisoire et se mettent à jour avec les scores." : "");
+}
+
+if (elSessionFormat) {
+  elSessionFormat.addEventListener("change", () => {
+    updateSessionFormatHint();
+    autoSaveState();
+  });
+}
+
+/**
+ * Formats montante-descendante et mexicano : après un score, recalcule les
+ * tours qui en dépendent (les tours commencés restent figés) et met à jour
+ * leur affichage, sans toucher au tour en cours de saisie.
+ * @param {number} fromRound - tour où le score vient d'être saisi
+ */
+function recomputeDynamicSchedule(fromRound) {
+  const inputs = window.__PB_SCHEDULE_INPUTS__;
+  const previous = window.__PB_LAST_RESULT__;
+  if (!inputs || !previous || !isDynamicFormat(inputs.format)) return;
+  const frozen = getFrozenRounds(previous, window.__PB_SCORES__);
+  window.__PB_LAST_RESULT__ = scheduleDynamicFormat(
+    inputs.format, inputs.players, inputs.numCourts, inputs.numRounds, inputs.seedText, inputs.options,
+    window.__PB_PRESENCE__, frozen, window.__PB_LEVELS__, window.__PB_SCORES__
+  );
+  refreshRoundsAfter(fromRound);
 }
 
 /** Message affiché quand un lien importé a dû être ramené dans les limites. */
@@ -296,6 +352,9 @@ function prependWarning(message) {
  * @param {number} [frozenRounds] - tours déjà notés, qui ne seront pas recalculés
  */
 function estimateFormScheduleCost(frozenRounds = 0) {
+  // Montante-descendante et mexicano : pas de recherche en faisceau, calcul
+  // immédiat.
+  if (isDynamicFormat(currentSessionFormat())) return 0;
   const players = Math.min(parsePlayers(elPlayers.value).length, SANITIZE_LIMITS.maxPlayers);
   const courts = clampFormInt(elCourts.value, 1, 10, 1).value;
   const rounds = clampFormInt(elRounds.value, 1, 50, 1).value - frozenRounds;
@@ -357,6 +416,8 @@ function loadState(rawState, report = {}) {
   if (state.sq !== undefined) elSquare.checked = state.sq;
   if (state.b2b !== undefined) elAvoidB2B.checked = state.b2b;
   if (elPairMemory) elPairMemory.checked = state.mem !== false;
+  if (elSessionFormat) elSessionFormat.value = state.fmt || "equilibre";
+  updateSessionFormatHint();
   window.__PB_SEED_PINNED__ = !!state.sp;
   window.__PB_BENCH_VERSION__ = state.bv === 2 ? 2 : 1;
   // Planning enregistré (clé "pl", absente des sessions plus anciennes) : rejoué tel

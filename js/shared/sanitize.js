@@ -217,6 +217,9 @@ function sanitizeRotationState(raw, report = {}) {
   // Version de la sélection des pauses (voir pickBenchesFair, algorithm.js).
   if (raw.bv === 1 || raw.bv === 2) out.bv = raw.bv;
 
+  // Format de session (voir scheduleDynamicFormat, algorithm.js).
+  if (["equilibre", "montante", "mexicano"].includes(raw.fmt)) out.fmt = raw.fmt;
+
   // Planning enregistré (voir savedPlanForState, state-and-groups.js) : écarté
   // en entier au moindre défaut, la page recalcule alors le planning.
   const pl = cleanSavedPlan(raw.pl);

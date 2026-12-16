@@ -23,6 +23,7 @@ for (const rel of ["js/shared/sanitize.js", "js/app/algorithm.js", "js/tournamen
 }
 const {
   scheduleRotations, adaptPresenceToRounds, countSessionPairs, buildPriorCounts, generateSeed,
+  scheduleDynamicFormat, getFrozenRounds, writeMatchScore,
   sanitizeRotationState, sanitizeTournamentState,
   buildPools, isPoolComplete, seedQualifiedTeams, seedNonQualifiedTeams, buildFinalPhase,
   segmentPairs, progressFinalPhase
@@ -256,6 +257,121 @@ test("planning enregistré rejoué : identique quelles que soient la mémoire de
     const replayed = scheduleRotations([...cfg.players], cfg.courts, cfg.rounds, cfg.seed, { ...OPTIONS, benchVersion: 1 }, cfg.presence, frozen, cfg.levels, null);
     assert.strictEqual(JSON.stringify(replayed.rounds), JSON.stringify(original.rounds), describe(cfg));
     assert.strictEqual(JSON.stringify(replayed.benches), JSON.stringify(original.benches), describe(cfg));
+  }
+});
+
+// ---------------------------------------------------------------------------
+// FORMATS MONTANTE-DESCENDANTE ET MEXICANO
+// ---------------------------------------------------------------------------
+
+/** Saisit des scores (11 à x) pour tous les matchs d'un tour. */
+function scoreDynamicRound(result, scores, r, rnd) {
+  result.rounds[r].forEach(match => {
+    const team1Wins = rnd.chance(0.5);
+    writeMatchScore(scores, r, match, "1", team1Wins ? 11 : rnd.int(0, 9));
+    writeMatchScore(scores, r, match, "2", team1Wins ? rnd.int(0, 9) : 11);
+  });
+}
+
+/** Joue une session dynamique tour par tour, comme dans l'app (tours commencés figés). */
+function playDynamicSession(format, cfg, rnd, onStep) {
+  const scores = Object.create(null);
+  let result = scheduleDynamicFormat(format, [...cfg.players], cfg.courts, cfg.rounds, cfg.seed, OPTIONS, cfg.presence, [], cfg.levels, scores);
+  for (let r = 0; r < cfg.rounds; r++) {
+    scoreDynamicRound(result, scores, r, rnd);
+    const before = result;
+    result = scheduleDynamicFormat(format, [...cfg.players], cfg.courts, cfg.rounds, cfg.seed, OPTIONS, cfg.presence, getFrozenRounds(before, scores), cfg.levels, scores);
+    onStep(r, before, result, scores);
+  }
+  return result;
+}
+
+for (const format of ["montante", "mexicano"]) {
+  test(`${format} : plannings valides, tours commencés jamais modifiés, « provisoire » exact (150 sessions jouées)`, () => {
+    const rnd = makeRandom(format === "montante" ? 111 : 222);
+    for (let i = 0; i < 150; i++) {
+      const cfg = randomRotationConfig(rnd);
+      const where = `${format}, ${describe(cfg)}`;
+      playDynamicSession(format, cfg, rnd, (r, before, after) => {
+        // Tours jusqu'au tour noté : identiques.
+        assert.strictEqual(JSON.stringify(after.rounds.slice(0, r + 1)), JSON.stringify(before.rounds.slice(0, r + 1)), `${where} : tour déjà joué modifié après le tour ${r + 1}`);
+        // Provisoire = un tour précédent, avec des matchs, n'a pas encore ses
+        // scores (les tours 1 à r+1 sont notés ; un tour sans match n'attend rien).
+        after.provisional.forEach((p, k) => {
+          const expected = after.rounds.slice(r + 1, k).some(matches => matches.length > 0);
+          assert.strictEqual(p, expected, `${where} : tour ${k + 1} provisoire=${p} après le tour ${r + 1}`);
+        });
+        after.rounds.forEach((matches, k) => {
+          const active = activeAt(cfg, k + 1);
+          const all = [...matches.flat(2), ...after.benches[k], ...after.absents[k]];
+          assert.strictEqual(new Set(all).size, all.length, `${where} : joueur en double au tour ${k + 1}`);
+          assert.deepStrictEqual([...all].sort(), [...cfg.players].sort(), `${where} : joueur oublié au tour ${k + 1}`);
+          assert.strictEqual(matches.length, Math.min(cfg.courts, Math.floor(active.length / 4)), `${where} : nombre de matchs au tour ${k + 1}`);
+          assert.ok(matches.every(([t1, t2]) => t1.length === 2 && t2.length === 2), `${where} : match incomplet au tour ${k + 1}`);
+        });
+      });
+    }
+  });
+
+  test(`${format} : pauses équitables et jamais deux tours de suite quand c'est évitable (150 sessions)`, () => {
+    const rnd = makeRandom(format === "montante" ? 333 : 444);
+    for (let i = 0; i < 150; i++) {
+      const cfg = randomRotationConfig(rnd, { withPresence: false });
+      const res = playDynamicSession(format, cfg, rnd, () => {});
+      const where = `${format}, ${describe(cfg)}`;
+      const counts = cfg.players.map(p => res.benches.filter(b => b.includes(p)).length);
+      assert.ok(Math.max(...counts) - Math.min(...counts) <= 1, `${where} : écart de pauses (${counts.join(",")})`);
+      const perRound = res.benches[0].length;
+      if (perRound > 0 && perRound * 2 <= cfg.players.length) {
+        for (let r = 1; r < res.benches.length; r++) {
+          assert.deepStrictEqual(res.benches[r].filter(p => res.benches[r - 1].includes(p)), [], `${where} : pause consécutive aux tours ${r} et ${r + 1}`);
+        }
+      }
+    }
+  });
+}
+
+test("mexicano : le terrain 1 réunit les 4 joueurs qui ont marqué le plus de points (sans pause, 100 sessions)", () => {
+  const rnd = makeRandom(555);
+  for (let i = 0; i < 100; i++) {
+    const courts = rnd.int(1, 5);
+    const cfg = { players: names(4 * courts), courts, rounds: rnd.int(2, 8), presence: {}, levels: {}, seed: `mx${i}` };
+    playDynamicSession("mexicano", cfg, rnd, (r, before, after, scores) => {
+      if (r + 1 >= cfg.rounds) return;
+      const points = new Map(cfg.players.map(p => [p, 0]));
+      after.rounds.slice(0, r + 1).forEach((matches, k) => matches.forEach((match, m) => {
+        const sc = scores[Object.keys(scores).find(key => key.startsWith(`${k}::`) && key.endsWith([...match[0], ...match[1]].sort().join("|")))];
+        const a = sc.teamA === [...match[0]].sort().join("|") ? sc["1"] : sc["2"];
+        const b = sc.teamA === [...match[0]].sort().join("|") ? sc["2"] : sc["1"];
+        match[0].forEach(p => points.set(p, points.get(p) + a));
+        match[1].forEach(p => points.set(p, points.get(p) + b));
+      }));
+      const court1 = after.rounds[r + 1][0].flat();
+      const minCourt1 = Math.min(...court1.map(p => points.get(p)));
+      const maxOthers = Math.max(-1, ...cfg.players.filter(p => !court1.includes(p)).map(p => points.get(p)));
+      assert.ok(minCourt1 >= maxOthers, `tour ${r + 2} : terrain 1 ${court1.join(",")} (min ${minCourt1}) mais un autre joueur a ${maxOthers} points`);
+    });
+  }
+});
+
+test("montante-descendante : les gagnants montent d'un terrain, les perdants descendent (sans pause, 100 sessions)", () => {
+  const rnd = makeRandom(666);
+  for (let i = 0; i < 100; i++) {
+    const courts = rnd.int(2, 5);
+    const cfg = { players: names(4 * courts), courts, rounds: rnd.int(2, 8), presence: {}, levels: {}, seed: `md${i}` };
+    playDynamicSession("montante", cfg, rnd, (r, before, after, scores) => {
+      if (r + 1 >= cfg.rounds) return;
+      const courtOf = (round, p) => round.findIndex(match => match.flat().includes(p));
+      after.rounds[r].forEach((match, c) => {
+        const key = Object.keys(scores).find(k => k.startsWith(`${r}::`) && k.endsWith([...match[0], ...match[1]].sort().join("|")));
+        const sc = scores[key];
+        const s1 = sc.teamA === [...match[0]].sort().join("|") ? sc["1"] : sc["2"];
+        const s2 = sc.teamA === [...match[0]].sort().join("|") ? sc["2"] : sc["1"];
+        const [winners, losers] = s1 > s2 ? [match[0], match[1]] : [match[1], match[0]];
+        winners.forEach(p => assert.strictEqual(courtOf(after.rounds[r + 1], p), Math.max(0, c - 1), `tour ${r + 2} : ${p} (gagnant du terrain ${c + 1})`));
+        losers.forEach(p => assert.strictEqual(courtOf(after.rounds[r + 1], p), Math.min(courts - 1, c + 1), `tour ${r + 2} : ${p} (perdant du terrain ${c + 1})`));
+      });
+    });
   }
 });
 
