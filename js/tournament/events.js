@@ -110,6 +110,18 @@ btnImportGroup.addEventListener("click", async () => {
 
   const doImport = async () => {
     elTeams.value = lines.join("\n");
+    // Niveaux enregistrés avec le groupe (mode Rotation) : chaque équipe reçoit
+    // la moyenne arrondie de ses deux joueurs (3 = neutre si non renseigné).
+    const levels = group.levels || {};
+    if (Object.keys(levels).length) {
+      const teamLevels = Object.create(null);
+      lines.forEach((_, idx) => {
+        const a = ownValue(levels, players[2 * idx]) ?? 3;
+        const b = ownValue(levels, players[2 * idx + 1]) ?? 3;
+        teamLevels[idx] = Math.round((a + b) / 2);
+      });
+      window.__PT_TEAM_LEVELS__ = teamLevels;
+    }
     clearTeamsMessages();
     updateTeamCountBadge();
     autoSaveTournamentState();
@@ -808,9 +820,17 @@ if (elTournamentHistoryList) {
         }
       }
     } else if (e.target.classList.contains("del-tournament-hist-btn")) {
-      history = history.filter(x => x.id !== id);
+      const index = history.findIndex(x => x.id === id);
+      if (index === -1) return;
+      const [removed] = history.splice(index, 1);
       appStorage.setItem(TOURNAMENT_HISTORY_KEY, JSON.stringify(history));
       renderTournamentHistory(history);
+      offerUndo("Tournoi supprimé de l'historique", () => {
+        const current = getTournamentHistory();
+        current.splice(Math.min(index, current.length), 0, removed);
+        appStorage.setItem(TOURNAMENT_HISTORY_KEY, JSON.stringify(current));
+        renderTournamentHistory(current);
+      });
     }
   });
 }

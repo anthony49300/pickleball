@@ -242,10 +242,19 @@ if (elPlayerSheet) {
   btnSheetRemove.addEventListener("click", () => {
     if (!sheetPlayer) return;
     const name = sheetPlayer;
+    // Pour « Annuler » : liste d'origine, présence et niveau du joueur.
+    const before = elPlayers.value;
+    const presence = ownValue(window.__PB_PRESENCE__, name);
+    const level = ownValue(window.__PB_LEVELS__, name);
     const remaining = parsePlayers(elPlayers.value).filter(n => n !== name);
     sheetReturnFocus = null;
     closePlayerSheet();
     writePlayers(remaining);
-    showToast(`${name} retiré de la session`);
+    offerUndo(`${name} retiré de la session`, () => {
+      if (presence) window.__PB_PRESENCE__[name] = presence;
+      if (level != null) window.__PB_LEVELS__[name] = level;
+      writePlayers(parsePlayers(before));
+      showToast(`${name} de retour dans la session`);
+    });
   });
 }

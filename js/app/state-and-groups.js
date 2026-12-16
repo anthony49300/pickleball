@@ -431,7 +431,7 @@ function renderPlayerGroups() {
     <div class="group-card">
       <div>
         <h4>${escapeHtml(g.name)}</h4>
-        <div class="hint">${Number(g.players.length)} joueur${g.players.length > 1 ? "s" : ""}</div>
+        <div class="hint">${Number(g.players.length)} joueur${g.players.length > 1 ? "s" : ""}${g.levels && Object.keys(g.levels).length ? " · niveaux enregistrés" : ""}</div>
       </div>
       <div class="group-actions">
         <button type="button" class="load-group-btn" data-id="${escapeHtml(g.id)}">Charger</button>
@@ -461,10 +461,19 @@ if (btnSavePlayerGroup) {
     const groups = getPlayerGroups();
     const existingIndex = groups.findIndex(g => g.name.toLowerCase() === name.toLowerCase());
 
+    // Niveaux renseignés (différents du niveau neutre 3) : enregistrés avec
+    // le groupe, pour ne pas les ressaisir à chaque session.
+    const levels = {};
+    for (const p of players) {
+      const lvl = ownValue(window.__PB_LEVELS__, p);
+      if (lvl != null && lvl !== 3) levels[p] = lvl;
+    }
+
     const newGroup = {
       id: existingIndex !== -1 ? groups[existingIndex].id : Date.now(),
       name,
-      players
+      players,
+      levels
     };
 
     if (existingIndex !== -1) groups.splice(existingIndex, 1);
@@ -498,15 +507,25 @@ if (elPlayerGroupsList) {
       const group = groups.find(g => g.id === id);
       if (group) {
         elPlayers.value = group.players.join("\n");
+        // Niveaux enregistrés avec le groupe (les autres joueurs gardent le leur).
+        for (const [p, lvl] of Object.entries(group.levels || {})) window.__PB_LEVELS__[p] = lvl;
         clearMessages();
         syncPresenceInputs();
         autoSaveState();
         showToast(`Groupe « ${group.name} » chargé : ${group.players.length} joueurs`);
       }
     } else if (btn.classList.contains("del-group-btn")) {
-      const filtered = groups.filter(g => g.id !== id);
-      savePlayerGroupsToStorage(filtered);
+      const index = groups.findIndex(g => g.id === id);
+      if (index === -1) return;
+      const [removed] = groups.splice(index, 1);
+      savePlayerGroupsToStorage(groups);
       renderPlayerGroups();
+      offerUndo(`Groupe « ${removed.name} » supprimé`, () => {
+        const current = getPlayerGroups();
+        current.splice(Math.min(index, current.length), 0, removed);
+        savePlayerGroupsToStorage(current);
+        renderPlayerGroups();
+      });
     }
   });
 }

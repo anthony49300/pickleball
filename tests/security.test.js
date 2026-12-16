@@ -189,6 +189,30 @@ test("identifiants invalides : écartés ou régénérés", () => {
   assert.strictEqual(hist[0].playersCount, 0);
 });
 
+test("groupes de joueurs : niveaux enregistrés validés (1-5, joueurs du groupe uniquement)", () => {
+  const [g] = sanitizePlayerGroups([{ id: 7, name: "Mardi", players: ["Léa", "Marc", "__proto__"], levels: { Léa: 5, Marc: 9, Inconnu: 2, __proto__: 1, "<img>": 4 } }]);
+  assert.deepStrictEqual(plain(g.levels), { Léa: 5 });
+  const [old] = sanitizePlayerGroups([{ id: 8, name: "Jeudi", players: ["A"] }]);
+  assert.ok(!("levels" in old), "ancien groupe sans niveaux : inchangé");
+});
+
+test("stockage : le code de l'app passe toujours par appStorage (jamais localStorage directement)", () => {
+  // Sinon, en mode démo (js/shared/storage.js), une action écrirait dans les
+  // vraies données de l'appareil.
+  const offenders = [];
+  for (const dir of ["js/app", "js/tournament"]) {
+    for (const file of fs.readdirSync(path.join(ROOT, dir))) {
+      const lines = fs.readFileSync(path.join(ROOT, dir, file), "utf8").split(/\r?\n/);
+      lines.forEach((line, i) => {
+        const code = line.replace(/\/\/.*$/, "");
+        if (/^\s*\*/.test(code)) return; // commentaire JSDoc
+        if (/\blocalStorage\s*\.\s*(getItem|setItem|removeItem|clear)\b/.test(code)) offenders.push(`${dir}/${file}:${i + 1}`);
+      });
+    }
+  }
+  assert.deepStrictEqual(offenders, []);
+});
+
 test("clés inconnues retirées (racine et tournoi)", () => {
   // JSON.parse crée une vraie clé "__proto__" (comme un lien de partage forgé).
   const rot = sanitizeRotationState(JSON.parse('{"p":"A","evil":"x","__proto__":{"polluted":true}}'));

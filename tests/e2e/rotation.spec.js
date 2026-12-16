@@ -246,6 +246,94 @@ test("export du classement en image : librairie chargée seulement au premier ex
   expectNoProblems(problems);
 });
 
+test("Annuler : joueur retiré, nouvelle session, session et groupe supprimés", async ({ page }) => {
+  const undo = () => page.locator("#appToast .toast-action").click();
+
+  // Joueur retiré (avec son niveau et son départ prévu).
+  await addPlayers(page, PLAYERS);
+  await page.locator('#playerChips .chip[data-player="Marc"]').click();
+  await page.locator('#sheetLevels .lvl[data-level="5"]').click();
+  await page.locator("#sheetEnd").fill("4");
+  await page.locator("#sheetRemove").click();
+  await expect(page.locator('#playerChips .chip[data-player="Marc"]')).toHaveCount(0);
+  await undo();
+  await expect(page.locator('#playerChips .chip[data-player="Marc"] .lv i.on')).toHaveCount(5);
+  await expect(page.locator('#playerChips .chip[data-player="Marc"] .chip-tag')).toHaveText("jusqu'à T4");
+
+  // Nouvelle session : la session précédente revient, planning et scores compris.
+  await typeStepper(page, "rounds", 4);
+  await generate(page);
+  await scoreRound(page, 0);
+  const planning = await scheduleText(page);
+  await goTo(page, "historique");
+  await page.locator("#saveToHistory").click();
+  await goTo(page, "preparer");
+  await page.locator("#newSessionBtn").click();
+  await confirmModal(page);
+  await expect(page.locator("#schedule .round")).toHaveCount(0);
+  await undo();
+  await goTo(page, "jouer");
+  expect(await scheduleText(page)).toEqual(planning);
+  await expect(page.locator('#schedule .round[data-round="0"] .score-input').first()).toHaveValue("11");
+
+  // Session supprimée de l'historique.
+  await goTo(page, "historique");
+  await page.locator(".del-hist-btn").click();
+  await expect(page.locator(".load-hist-btn")).toHaveCount(0);
+  await undo();
+  await expect(page.locator(".load-hist-btn")).toHaveCount(1);
+
+  // Groupe supprimé.
+  await goTo(page, "preparer");
+  await page.locator("#playerGroupsDetails").evaluate(d => { d.open = true; });
+  await page.locator("#newGroupName").fill("Jeudi");
+  await page.locator("#savePlayerGroupBtn").click();
+  await page.locator(".del-group-btn").click();
+  await expect(page.locator(".del-group-btn")).toHaveCount(0);
+  await undo();
+  await expect(page.locator("#playerGroupsList")).toContainText("Jeudi");
+  expectNoProblems(problems);
+});
+
+test("groupe enregistré avec les niveaux : retrouvés après « Tout réinitialiser », puis en Tournoi", async ({ page }) => {
+  await addPlayers(page, PLAYERS.slice(0, 4));
+  // Julien 1, Marc 5, Sophie 4 (Antoine reste au niveau neutre 3).
+  for (const [name, level] of [["Julien", 1], ["Marc", 5], ["Sophie", 4]]) {
+    await page.locator(`#playerChips .chip[data-player="${name}"]`).click();
+    await page.locator(`#sheetLevels .lvl[data-level="${level}"]`).click();
+    await page.locator("#playerSheet button[data-close-sheet]").click();
+  }
+  const openFold = (sel) => page.locator(sel).evaluate(d => { d.open = true; });
+  await openFold("#playerGroupsDetails");
+  await page.locator("#newGroupName").fill("Mardi soir");
+  await page.locator("#savePlayerGroupBtn").click();
+  await expect(page.locator("#playerGroupsList")).toContainText("niveaux enregistrés");
+
+  // Tout réinitialiser efface les niveaux, pas les groupes.
+  await page.locator("#moreMenuBtn").click();
+  await page.locator("#resetAllBtn").click();
+  await confirmModal(page);
+  await expect(page.locator("#playerChips .chip")).toHaveCount(0);
+
+  await openFold("#playerGroupsDetails");
+  await page.locator("#playerGroupsList .load-group-btn").click();
+  const dots = (name) => page.locator(`#playerChips .chip[data-player="${name}"] .lv i.on`);
+  await expect(dots("Julien")).toHaveCount(1);
+  await expect(dots("Marc")).toHaveCount(5);
+  await expect(dots("Sophie")).toHaveCount(4);
+  await expect(dots("Antoine")).toHaveCount(3);
+
+  // Import en Tournoi : chaque équipe reçoit la moyenne arrondie de ses deux
+  // joueurs (Antoine 3 & Julien 1 -> 2 ; Marc 5 & Sophie 4 -> 5).
+  await page.goto("tournoi.html");
+  await openFold("#autoFormTeamsDetails");
+  await page.locator("#importGroupSelect").selectOption({ label: "Mardi soir (4 joueurs)" });
+  await page.locator("#importGroupBtn").click();
+  await expect(page.locator("#teamChips .chip")).toHaveCount(2);
+  expect(await page.evaluate(() => ({ ...window.__PT_TEAM_LEVELS__ }))).toEqual({ 0: 2, 1: 5 });
+  expectNoProblems(problems);
+});
+
 test("chaque écran : aucune erreur, rien ne dépasse en largeur", async ({ page }) => {
   await addPlayers(page, [...PLAYERS, "Inès", "Karim-Alexandre de la Fontaine"]);
   await generate(page);

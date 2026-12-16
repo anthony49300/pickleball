@@ -79,6 +79,20 @@ test("démo : joueurs fictifs sur les deux pages, vraies données intactes en so
   expectNoProblems(problems);
 });
 
+test("démo : « Annuler » après une suppression dans l'historique ne touche pas les vraies données", async ({ page }) => {
+  const problems = watchPage(page);
+  await page.goto("index.html?demo=1");
+  await page.locator('[data-screen-tab="historique"]').click();
+  await page.locator("#saveToHistory").click();
+  await page.locator(".del-hist-btn").click();
+  await expect(page.locator(".load-hist-btn")).toHaveCount(0);
+  await page.locator("#appToast .toast-action").click();
+  await expect(page.locator(".load-hist-btn")).toHaveCount(1);
+  expect(await page.evaluate(() => localStorage.getItem("pb_history"))).toBeNull();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("pb_demo:pb_history")).length)).toBe(1);
+  expectNoProblems(problems);
+});
+
 test("démo : proposée quand la liste de joueurs est vide", async ({ page }) => {
   await page.goto("index.html");
   await page.locator("#tryDemoBtn").click();

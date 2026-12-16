@@ -93,9 +93,17 @@ if (elHistoryList) {
         }
       }
     } else if (e.target.classList.contains("del-hist-btn")) {
-      history = history.filter(x => x.id !== id);
+      const index = history.findIndex(x => x.id === id);
+      if (index === -1) return;
+      const [removed] = history.splice(index, 1);
       appStorage.setItem("pb_history", JSON.stringify(history));
       renderHistory(history);
+      offerUndo("Session supprimée de l'historique", () => {
+        const current = getHistory();
+        current.splice(Math.min(index, current.length), 0, removed);
+        appStorage.setItem("pb_history", JSON.stringify(current));
+        renderHistory(current);
+      });
     }
   });
 }
@@ -262,6 +270,10 @@ if (btnNewSession) {
     );
     if (!confirmed) return;
 
+    // Pour « Annuler » : la session complète, planning compris (voir
+    // savedPlanForState), rechargée telle quelle par loadState.
+    const previous = JSON.parse(JSON.stringify(getCurrentState()));
+
     window.__PB_SCORES__ = Object.create(null);
     window.__PB_PRESENCE__ = Object.create(null);
     window.__PB_HIDDEN_ROUNDS__ = [];
@@ -278,7 +290,12 @@ if (btnNewSession) {
     autoSaveState();
     renderPairMemoryInfo();
     showScreen("preparer");
-    showToast("Nouvelle session prête : générez les matchs");
+    offerUndo("Nouvelle session prête : générez les matchs", () => {
+      loadState(previous);
+      autoSaveState();
+      renderPairMemoryInfo();
+      showToast("Session précédente rétablie");
+    });
   });
 }
 
