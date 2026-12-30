@@ -33,7 +33,7 @@ const algoPath = path.join(__dirname, "..", "js", "app", "algorithm.js");
 const code = fs.readFileSync(algoPath, "utf8");
 vm.runInThisContext(code, { filename: algoPath });
 const { scheduleRotations, matchScoreKey, readMatchScore, writeMatchScore, getFrozenRounds, bestSplitForFour, levelGapPenalty, countSessionPairs, buildPriorCounts, adaptPresenceToRounds,
-  scheduleDynamicFormat, getDynamicFrozenRounds } = global;
+  scheduleDynamicFormat, getDynamicFrozenRounds, compareMexicanoStanding, mexicanoGroupOrder, computePlayerStats } = global;
 
 let passed = 0;
 let failed = 0;
@@ -466,6 +466,47 @@ test("formats dynamiques : corriger un score du tour 1 ne change pas le tour 2 d
     // Sans tour lancé, le tour 2 suit bien la correction (comportement voulu).
     const notStarted = run(scores, getDynamicFrozenRounds(result, scores, []));
     assert.notStrictEqual(JSON.stringify(notStarted.rounds[1]), round2, `${format} : le tour 2 non lancé aurait dû être recalculé`);
+  }
+});
+
+test("mexicano : moyenne par match, puis victoires, puis niveau, puis graine ; « pas encore joué » en dernier", () => {
+  const p = (name, m, pf, w, level, seedIndex) => ({ name, m, pf, w, level, seedIndex });
+  const sorted = [
+    p("Total", 4, 40, 1, 3, 0),        // moyenne 10, 1 victoire
+    p("Moyenne", 2, 22, 1, 3, 1),      // moyenne 11 : devant malgré moins de points au total
+    p("Victoires", 2, 20, 2, 3, 2),    // moyenne 10, plus de victoires que Total
+    p("Niveau", 2, 20, 2, 4, 3),       // même moyenne et victoires, meilleur niveau
+    p("Neuf5", 0, 0, 0, 5, 4),         // pas encore joué
+    p("Neuf2", 0, 0, 0, 2, 5)
+  ].sort(compareMexicanoStanding).map(x => x.name);
+  assert.deepStrictEqual(sorted, ["Moyenne", "Niveau", "Victoires", "Total", "Neuf5", "Neuf2"]);
+});
+
+test("mexicano : pour former les groupes, un joueur qui n'a pas encore joué est placé selon son niveau", () => {
+  const played = Array.from({ length: 8 }, (_, i) => ({ name: `J${i}`, m: 2, pf: 20 - i, w: 1, level: 3, seedIndex: i }));
+  const order = (level) => mexicanoGroupOrder([...played, { name: "Nouveau", m: 0, pf: 0, w: 0, level, seedIndex: 99 }]);
+  assert.strictEqual(order(5).indexOf("Nouveau"), 0, "niveau 5 : en tête");
+  assert.strictEqual(order(3).indexOf("Nouveau"), 4, "niveau 3 : au milieu");
+  assert.strictEqual(order(1).indexOf("Nouveau"), 8, "niveau 1 : en fin");
+});
+
+test("mexicano : le classement suit l'ordre des groupes ; les autres formats gardent leur tri", () => {
+  const players = makePlayers(8);
+  const scores = Object.create(null);
+  const result = scheduleDynamicFormat("mexicano", [...players], 2, 2, "classement", DEFAULT_OPTIONS, noPresence(), [], { P1: 5 }, scores);
+  result.rounds[0].forEach((m, k) => { writeMatchScore(scores, 0, m, "1", 11); writeMatchScore(scores, 0, m, "2", 3 + k); });
+  const next = scheduleDynamicFormat("mexicano", [...players], 2, 2, "classement", DEFAULT_OPTIONS, noPresence(), getDynamicFrozenRounds(result, scores, [0]), { P1: 5 }, scores);
+  const { sortedPlayers } = computePlayerStats(players, next.rounds.slice(0, 1), scores, { format: "mexicano", levels: { P1: 5 }, seedText: "classement" });
+  // Groupes du tour 2 = classement après le tour 1, 4 par 4 dans l'ordre.
+  const groups = next.rounds[1].map(match => match.flat().sort());
+  const ranked = sortedPlayers.map(r => r.name);
+  assert.deepStrictEqual(groups, [ranked.slice(0, 4).sort(), ranked.slice(4, 8).sort()]);
+  assert.ok(sortedPlayers.every(r => typeof r.avgPoints === "number"));
+
+  // Format équilibré : tri par taux de victoire inchangé.
+  const plain = computePlayerStats(players, next.rounds.slice(0, 1), scores);
+  for (let i = 1; i < plain.sortedPlayers.length; i++) {
+    assert.ok(plain.sortedPlayers[i - 1].winRate >= plain.sortedPlayers[i].winRate);
   }
 });
 

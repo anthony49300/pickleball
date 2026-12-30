@@ -414,6 +414,29 @@ for (const format of ["montante", "mexicano"]) {
   });
 }
 
+test("mexicano : classement à la moyenne de points, « pas encore joué » en fin de liste", async ({ page }) => {
+  await addPlayers(page, [...PLAYERS, "Inès", "Karim"]); // 10 joueurs : 2 en pause au tour 1
+  await typeStepper(page, "rounds", 3);
+  await page.locator("#sessionFormat").selectOption("mexicano");
+  await generate(page);
+  await scoreRound(page, 0);
+  const benched = await page.evaluate(() => window.__PB_LAST_RESULT__.benches[0]);
+  await goTo(page, "classement");
+
+  await expect(page.locator("#rankingTiebreakNote")).toContainText("moyenne de points marqués par match");
+  const cards = page.locator("#rankingCards .rk");
+  await expect(cards).toHaveCount(10);
+  await expect(cards.first().locator(".diff")).toContainText("pts/match");
+  for (const name of benched) {
+    await expect(page.locator("#rankingCards .rk", { hasText: name }).locator(".rk-name small")).toHaveText("pas encore joué");
+  }
+  const lastNames = await cards.locator(".rk-name").evaluateAll(els => els.slice(-2).map(e => e.firstChild.textContent.trim()));
+  expect(lastNames.sort()).toEqual([...benched].sort());
+  await expect(page.locator("#podiumContainer .pod-sub").first()).toContainText("pts/match");
+  for (const name of benched) await expect(page.locator("#podiumContainer")).not.toContainText(name);
+  expectNoProblems(problems);
+});
+
 test("chaque écran : aucune erreur, rien ne dépasse en largeur", async ({ page }) => {
   await addPlayers(page, [...PLAYERS, "Inès", "Karim-Alexandre de la Fontaine"]);
   await generate(page);

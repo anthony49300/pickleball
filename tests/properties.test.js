@@ -331,7 +331,30 @@ for (const format of ["montante", "mexicano"]) {
   });
 }
 
-test("mexicano : le terrain 1 réunit les 4 joueurs qui ont marqué le plus de points (sans pause, 100 sessions)", () => {
+test("mexicano : un joueur qui revient de pause n'est pas envoyé plus souvent sur le terrain le plus bas (200 sessions, 10 joueurs, 2 terrains)", () => {
+  // Neutre : 50 % (2 terrains). Avec les points TOTAUX, une pause comptait
+  // comme 0 point : 67 % des retours partaient sur le terrain le plus bas.
+  // Marge fixée d'avance autour de la valeur neutre.
+  let returning = 0;
+  let onLowest = 0;
+  for (let s = 0; s < 200; s++) {
+    const rnd = makeRandom(1000 + s);
+    const cfg = { players: names(10), courts: 2, rounds: 10, presence: {}, levels: {}, seed: `retour${s}` };
+    const res = playDynamicSession("mexicano", cfg, rnd, () => {});
+    for (let r = 1; r < cfg.rounds; r++) {
+      const lowest = res.rounds[r][res.rounds[r].length - 1].flat();
+      res.benches[r - 1].filter(p => res.rounds[r].flat(2).includes(p)).forEach(p => {
+        returning++;
+        if (lowest.includes(p)) onLowest++;
+      });
+    }
+  }
+  const share = onLowest / returning;
+  console.log(`     mesuré : ${onLowest} retours de pause sur ${returning} envoyés sur le terrain le plus bas (${(share * 100).toFixed(1)} %)`);
+  assert.ok(share >= 0.4 && share <= 0.6, `${(share * 100).toFixed(1)} % des retours de pause sur le terrain le plus bas`);
+});
+
+test("mexicano : le terrain 1 réunit les 4 joueurs à la meilleure moyenne de points (sans pause, 100 sessions)", () => {
   const rnd = makeRandom(555);
   for (let i = 0; i < 100; i++) {
     const courts = rnd.int(1, 5);

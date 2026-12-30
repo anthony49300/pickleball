@@ -271,7 +271,58 @@ function adaptPresenceToRounds(presence, previousTotal, nextTotal) {
  * @param {Object} scoresStore - window.__PB_SCORES__
  * @returns {{sortedPlayers: Array, pairWins: Map<string,number>, hasAnyScore: boolean, scoredMatches: number, totalMatches: number}}
  */
-function computePlayerStats(players, rounds, scoresStore) {
+/**
+ * Ordre de la graine pour les formats dynamiques (premier tirage de
+ * scheduleDynamicFormat) : départage final du mexicano, partagé avec le
+ * classement.
+ * @returns {string[]}
+ */
+function seedOrderOf(players, seedText) {
+  return shuffled(players, makeRng(seedText));
+}
+
+/**
+ * Comparateur du mexicano, commun à la formation des groupes et au
+ * classement : moyenne de points marqués par match joué, puis victoires,
+ * puis niveau, puis ordre de la graine. Une moyenne (et non un total) ne
+ * pénalise pas un joueur qui vient d'être en pause. Ceux qui n'ont pas
+ * encore joué passent après tous les autres, entre eux par niveau.
+ * @param {{m: number, pf: number, w: number, level: number, seedIndex: number}} a
+ * @param {{m: number, pf: number, w: number, level: number, seedIndex: number}} b
+ */
+function compareMexicanoStanding(a, b) {
+  const playedA = a.m > 0;
+  const playedB = b.m > 0;
+  if (playedA !== playedB) return playedA ? -1 : 1;
+  if (playedA) {
+    const byAverage = b.pf / b.m - a.pf / a.m;
+    if (byAverage !== 0) return byAverage;
+    if (b.w !== a.w) return b.w - a.w;
+  }
+  return (b.level - a.level) || (a.seedIndex - b.seedIndex);
+}
+
+/**
+ * Ordre des joueurs pour former les groupes du mexicano (le premier groupe
+ * de 4 joue sur le terrain 1). Ceux qui ont joué sont classés par
+ * compareMexicanoStanding ; un joueur qui n'a pas encore joué est placé
+ * selon son niveau, à hauteur proportionnelle (niveau 5 en tête, 3 au
+ * milieu, 1 en fin), pour ne pas finir d'office sur le dernier terrain.
+ * @param {Array<{name: string, m: number, pf: number, w: number, level: number, seedIndex: number}>} standings
+ * @returns {string[]}
+ */
+function mexicanoGroupOrder(standings) {
+  const played = standings.filter(s => s.m > 0).sort(compareMexicanoStanding);
+  const notPlayed = standings.filter(s => s.m === 0).sort(compareMexicanoStanding);
+  const keyed = played.map((s, i) => ({ name: s.name, key: i }));
+  notPlayed.forEach((s, i) => {
+    // Juste avant le joueur classé à cette position ; départage stable.
+    keyed.push({ name: s.name, key: ((5 - s.level) / 4) * played.length - 0.5 + i / 1000 });
+  });
+  return keyed.sort((a, b) => a.key - b.key).map(k => k.name);
+}
+
+function computePlayerStats(players, rounds, scoresStore, options = {}) {
   const playersStats = new Map();
   players.forEach(p => {
     playersStats.set(p, { w: 0, l: 0, pf: 0, pa: 0, m: 0, maxWin: 0, maxLoss: 0, streak: 0, closeWins: 0, closeLosses: 0, results: [] });
@@ -329,20 +380,36 @@ function computePlayerStats(players, rounds, scoresStore) {
     });
   });
 
-  // Tri selon les règles de départage (Taux de victoire -> Différentiel moyen -> Victoires brutes).
+  // Tri selon les règles de départage (Taux de victoire -> Différentiel moyen -> Victoires brutes),
+  // sauf en mexicano (voir plus bas).
   // Le taux de victoire passe avant le nombre de victoires brutes pour ne pas
   // défavoriser un joueur qui a simplement moins joué (rotation du banc) mais
   // gagné dans les mêmes proportions (ex: 2V/2 ne doit pas être classé après
   // 3V/3 uniquement parce qu'il totalise moins de victoires).
-  const sortedPlayers = [...playersStats.entries()].map(([name, stats]) => {
+  const ranked = [...playersStats.entries()].map(([name, stats]) => {
     const winRate = stats.m > 0 ? stats.w / stats.m : 0;
     const avgDiff = stats.m > 0 ? (stats.pf - stats.pa) / stats.m : 0;
-    return { name, ...stats, diff: stats.pf - stats.pa, winRate, avgDiff };
-  }).sort((a, b) => {
-    if (b.winRate !== a.winRate) return b.winRate - a.winRate; // 1. Taux de victoire
-    if (b.avgDiff !== a.avgDiff) return b.avgDiff - a.avgDiff; // 2. Différentiel moyen par match
-    return b.w - a.w;                                           // 3. Victoires brutes
+    const avgPoints = stats.m > 0 ? stats.pf / stats.m : 0;
+    return { name, ...stats, diff: stats.pf - stats.pa, winRate, avgDiff, avgPoints, notPlayed: stats.m === 0 };
   });
+
+  // Mexicano : même comparateur que la formation des groupes (voir
+  // compareMexicanoStanding). Options : { format, levels, seedText, seedPlayers }.
+  let sortedPlayers;
+  if (options.format === "mexicano") {
+    const seedIndex = new Map(seedOrderOf(options.seedPlayers || players, options.seedText || "").map((p, i) => [p, i]));
+    ranked.forEach(r => {
+      r.level = ownValue(options.levels, r.name) ?? 3;
+      r.seedIndex = seedIndex.get(r.name) ?? Number.MAX_SAFE_INTEGER;
+    });
+    sortedPlayers = ranked.sort(compareMexicanoStanding);
+  } else {
+    sortedPlayers = ranked.sort((a, b) => {
+      if (b.winRate !== a.winRate) return b.winRate - a.winRate; // 1. Taux de victoire
+      if (b.avgDiff !== a.avgDiff) return b.avgDiff - a.avgDiff; // 2. Différentiel moyen par match
+      return b.w - a.w;                                           // 3. Victoires brutes
+    });
+  }
 
   return { sortedPlayers, pairWins, hasAnyScore, scoredMatches, totalMatches };
 }
@@ -1022,7 +1089,6 @@ function splitGroupOfFour(group, teammateCount, preferences) {
  * @param {"montante"|"mexicano"} format
  */
 function scheduleDynamicFormat(format, players, numCourts, numRounds, seedText, options, presenceMap, frozenRounds = [], levelsMap = {}, scoresStore = {}) {
-  const rng = makeRng(seedText);
   players = players.map(p => p.trim()).filter(Boolean);
   if (players.length < 4) throw new Error("Il faut au moins 4 joueurs.");
 
@@ -1036,7 +1102,7 @@ function scheduleDynamicFormat(format, players, numCourts, numRounds, seedText, 
 
   const lvl = p => ownValue(levelsMap, p) ?? 3;
   // Ordre de départ : niveau décroissant, égalités départagées par la graine.
-  const seeded = shuffled(players, rng);
+  const seeded = seedOrderOf(players, seedText);
   const seedIndex = new Map(seeded.map((p, i) => [p, i]));
   let ladder = [...seeded].sort((a, b) => lvl(b) - lvl(a) || seedIndex.get(a) - seedIndex.get(b));
 
@@ -1048,6 +1114,7 @@ function scheduleDynamicFormat(format, players, numCourts, numRounds, seedText, 
   const benchPairCounts = new Map();
   const points = new Map();
   const wins = new Map();
+  const scoredMatches = new Map();
 
   const rounds = [];
   const benches = [];
@@ -1090,11 +1157,10 @@ function scheduleDynamicFormat(format, players, numCourts, numRounds, seedText, 
       const playing = active.filter(p => !benched.includes(p));
       let order;
       if (format === "mexicano") {
-        order = [...playing].sort((a, b) =>
-          (points.get(b) ?? 0) - (points.get(a) ?? 0) ||
-          (wins.get(b) ?? 0) - (wins.get(a) ?? 0) ||
-          lvl(b) - lvl(a) ||
-          seedIndex.get(a) - seedIndex.get(b));
+        order = mexicanoGroupOrder(playing.map(p => ({
+          name: p, m: scoredMatches.get(p) ?? 0, pf: points.get(p) ?? 0, w: wins.get(p) ?? 0,
+          level: lvl(p), seedIndex: seedIndex.get(p)
+        })));
       } else {
         order = ladder.filter(p => playing.includes(p));
       }
@@ -1129,6 +1195,7 @@ function scheduleDynamicFormat(format, players, numCourts, numRounds, seedText, 
       }
       match[0].forEach(p => incCount(points, p, s1));
       match[1].forEach(p => incCount(points, p, s2));
+      [...match[0], ...match[1]].forEach(p => incCount(scoredMatches, p));
       const team1Wins = s1 > s2;
       (team1Wins ? match[0] : match[1]).forEach(p => incCount(wins, p));
       return team1Wins ? { winners: match[0], losers: match[1] } : { winners: match[1], losers: match[0] };
