@@ -213,6 +213,19 @@ test("stockage : le code de l'app passe toujours par appStorage (jamais localSto
   assert.deepStrictEqual(offenders, []);
 });
 
+test("build APK : @capacitor/cli, core et android déclarés et installés à la même version", () => {
+  // Une CLI 9 avec core/android 6 génère un projet Android qui ne se
+  // construit pas (voir .github/workflows/build-apk.yml et dependabot.yml).
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
+  const deps = { ...pkg.dependencies, ...pkg.devDependencies };
+  const declared = ["cli", "core", "android"].map(n => deps[`@capacitor/${n}`]);
+  assert.ok(declared.every(Boolean), `paquets Capacitor manquants : ${JSON.stringify(declared)}`);
+  assert.strictEqual(new Set(declared).size, 1, `versions déclarées différentes : ${declared.join(", ")}`);
+  const lock = JSON.parse(fs.readFileSync(path.join(ROOT, "package-lock.json"), "utf8"));
+  const installed = ["cli", "core", "android"].map(n => lock.packages[`node_modules/@capacitor/${n}`]?.version);
+  assert.strictEqual(new Set(installed).size, 1, `versions du lockfile différentes : ${installed.join(", ")}`);
+});
+
 test("clés inconnues retirées (racine et tournoi)", () => {
   // JSON.parse crée une vraie clé "__proto__" (comme un lien de partage forgé).
   const rot = sanitizeRotationState(JSON.parse('{"p":"A","evil":"x","__proto__":{"polluted":true}}'));

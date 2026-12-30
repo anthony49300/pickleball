@@ -39,11 +39,13 @@ jobs:
         with:
           node-version: '24'
 
+      # Capacitor 7 et suivants (projet Android généré en Java 21, voir
+      # android/app/capacitor.build.gradle) exigent le JDK 21.
       - name: Installer le JDK (requis par Gradle/Android)
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: 'temurin'
-          java-version: '17'
+          java-version: '21'
 
       - name: Mettre en cache les dépendances Gradle
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -78,17 +80,32 @@ jobs:
       # qu'elle tienne à l'écran — d'où l'effet "page miniature/dézoomée" observé sur
       # téléphone. On force explicitement le mode viewport mobile dans MainActivity,
       # ce que Capacitor ne configure pas automatiquement.
+      #
+      # Cette MainActivity REMPLACE celle générée par Capacitor : elle doit en
+      # reprendre tout le contenu (depuis Capacitor 9 : EdgeToEdge.enable(this)
+      # juste après super.onCreate). L'étape échoue si le modèle généré change
+      # (nouvelle version de Capacitor), pour qu'on le reporte ici au lieu de
+      # le perdre sans le savoir.
       - name: Forcer le viewport mobile dans la WebView (fix page dézoomée)
         run: |
-          mkdir -p android/app/src/main/java/com/jfpickleball/app
-          cat > android/app/src/main/java/com/jfpickleball/app/MainActivity.java << 'EOF'
+          ACTIVITY=android/app/src/main/java/com/jfpickleball/app/MainActivity.java
+          GENERATED=$(tr -d ' \t\r\n' < "$ACTIVITY")
+          EXPECTED='packagecom.jfpickleball.app;importandroid.os.Bundle;importandroidx.activity.EdgeToEdge;importcom.getcapacitor.BridgeActivity;publicclassMainActivityextendsBridgeActivity{@OverrideprotectedvoidonCreate(BundlesavedInstanceState){super.onCreate(savedInstanceState);EdgeToEdge.enable(this);}}'
+          if [ "$GENERATED" != "$EXPECTED" ]; then
+            echo "::error::La MainActivity générée par Capacitor a changé : reportez son contenu dans ce workflow."
+            cat "$ACTIVITY"
+            exit 1
+          fi
+          cat > "$ACTIVITY" << 'EOF'
           package com.jfpickleball.app;
           import android.os.Bundle;
+          import androidx.activity.EdgeToEdge;
           import com.getcapacitor.BridgeActivity;
           public class MainActivity extends BridgeActivity {
           @Override
-          public void onCreate(Bundle savedInstanceState) {
+          protected void onCreate(Bundle savedInstanceState) {
           super.onCreate(savedInstanceState);
+          EdgeToEdge.enable(this);
           this.bridge.getWebView().getSettings().setUseWideViewPort(true);
           this.bridge.getWebView().getSettings().setLoadWithOverviewMode(true);
           }
