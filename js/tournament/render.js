@@ -151,6 +151,40 @@ function wrapHideableMatch(hideKey, label, innerHtml, hiddenMatchKeys) {
   `;
 }
 
+const BRACKET_PHASE_LABELS = {
+  finalPhase: { name: "la phase finale", update: "Mettre à jour la phase finale", who: "les qualifiés" },
+  consolationPhase: { name: "la consolante", update: "Mettre à jour la consolante", who: "les équipes de la consolante" }
+};
+
+/**
+ * Avertissement permanent quand le tirage de la phase finale ou de la
+ * consolante ne correspond plus aux classements de poule (score corrigé
+ * après le tirage, voir bracketPhaseStatus dans engine.js). Rien n'est
+ * reconstruit automatiquement : le bouton le propose, avec confirmation
+ * s'il y a déjà des scores dans le tableau (voir events.js).
+ */
+function renderBracketStaleWarnings(tournament) {
+  const container = document.getElementById("bracketStaleWarnings");
+  if (!container) return;
+  container.innerHTML = ["finalPhase", "consolationPhase"].map(phaseKey => {
+    if (!tournament?.[phaseKey]) return "";
+    const { stale, hasScores } = bracketPhaseStatus(tournament, phaseKey);
+    if (!stale) return "";
+    const label = BRACKET_PHASE_LABELS[phaseKey];
+    const detail = hasScores
+      ? `Des scores sont déjà saisis dans ce tableau : le mettre à jour les effacera.`
+      : `Aucun score n'est encore saisi dans ce tableau.`;
+    return `
+      <div class="callout is-warning" role="status" data-stale-phase="${escapeHtml(phaseKey)}">
+        <div>
+          <strong>Les classements de poule ont changé depuis le tirage de ${escapeHtml(label.name)}</strong>
+          <p class="hint">${escapeHtml(label.who.charAt(0).toUpperCase() + label.who.slice(1))} (ou leur ordre) ne correspondent plus. ${escapeHtml(detail)}</p>
+        </div>
+        <button type="button" class="secondary" data-update-phase="${escapeHtml(phaseKey)}">${escapeHtml(label.update)}</button>
+      </div>`;
+  }).join("");
+}
+
 /**
  * Carte d'un match (poule ou bracket), même format que le mode Rotation (voir
  * buildMatchCard dans js/app/form-and-render.js et css/app.css) : bandeau

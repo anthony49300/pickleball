@@ -580,6 +580,65 @@ wireMatchHideButtons(elConsolationPhaseContainer);
  * deux, voir engine.js) : mêmes vérifications, seules la source des équipes
  * et le décalage de classement changent.
  */
+/**
+ * Tire (ou retire) une phase finale ou une consolante : tableau construit
+ * avec les équipes données, tirage et forfaits du moment enregistrés (voir
+ * bracketPhaseStatus), puis repos et forfaits résolus.
+ */
+function drawBracketPhase(tournament, phaseKey, seeded, rankOffset) {
+  const forfeits = tournament.forfeitedTeamIds || [];
+  tournament[phaseKey] = buildFinalPhase(seeded, rankOffset, forfeits);
+  progressFinalPhase(tournament[phaseKey], new Set(forfeits));
+}
+
+// Équipes et décalage de places de chaque phase (communs à « Générer » et à
+// « Mettre à jour » après une correction de poule).
+const BRACKET_PHASES = {
+  finalPhase: {
+    stage: "finale",
+    // Une équipe forfait AVANT ce tirage (donc encore en phase de poules)
+    // libère sa place : la suivante de sa poule est qualifiée à sa place,
+    // plutôt que de lui laisser une place vide en phase finale qu'elle
+    // perdrait automatiquement à chaque tour (voir seedTeamsByPoolRange).
+    getSeededTeams: t => seedQualifiedTeams(t.pools, t.qualifiersPerPool, new Set(t.forfeitedTeamIds || [])),
+    getRankOffset: () => 0
+  },
+  consolationPhase: {
+    stage: "classement",
+    getSeededTeams: t => seedNonQualifiedTeams(t.pools, t.qualifiersPerPool, new Set(t.forfeitedTeamIds || [])),
+    getRankOffset: t => seedQualifiedTeams(t.pools, t.qualifiersPerPool, new Set(t.forfeitedTeamIds || [])).length
+  }
+};
+
+// « Mettre à jour la phase finale / la consolante » (avertissement de
+// renderBracketStaleWarnings) : jamais de reconstruction sans accord quand
+// des scores de tableau existent.
+document.getElementById("bracketStaleWarnings")?.addEventListener("click", async (e) => {
+  const btn = e.target.closest("button[data-update-phase]");
+  if (!btn) return;
+  const tournament = window.__PT_TOURNAMENT__;
+  const phaseKey = btn.dataset.updatePhase;
+  const config = BRACKET_PHASES[phaseKey];
+  if (!tournament || !config || !tournament[phaseKey]) return;
+
+  const label = BRACKET_PHASE_LABELS[phaseKey];
+  const { hasScores } = bracketPhaseStatus(tournament, phaseKey);
+  if (hasScores) {
+    const confirmed = await confirmModal(
+      `Le tableau de ${label.name} va être refait avec les classements de poule actuels.\n\nTous les scores déjà saisis dans ce tableau seront effacés, ainsi que son classement. Les scores de poule ne changent pas.`,
+      { title: "Refaire le tableau ?", confirmText: label.update, icon: "⚠️" }
+    );
+    if (!confirmed) return;
+  }
+  drawBracketPhase(tournament, phaseKey, config.getSeededTeams(tournament), config.getRankOffset(tournament));
+  renderBothBracketPhases(tournament);
+  renderFinalRanking(tournament);
+  renderTournamentProgress(tournament);
+  autoSaveTournamentState();
+  goToStage(config.stage);
+  showToast(phaseKey === "finalPhase" ? "Phase finale mise à jour" : "Consolante mise à jour");
+});
+
 function wireBracketGenerateButton(button, { phaseKey, stage, doneMessage, getSeededTeams, getRankOffset, notEnoughMessage }) {
   button.addEventListener("click", async () => {
     const tournament = window.__PT_TOURNAMENT__;
@@ -610,8 +669,7 @@ function wireBracketGenerateButton(button, { phaseKey, stage, doneMessage, getSe
       if (!confirmed) return;
     }
 
-    tournament[phaseKey] = buildFinalPhase(seeded, getRankOffset(tournament));
-    progressFinalPhase(tournament[phaseKey], new Set(tournament.forfeitedTeamIds || []));
+    drawBracketPhase(tournament, phaseKey, seeded, getRankOffset(tournament));
 
     renderBothBracketPhases(tournament);
     renderFinalRanking(tournament);
@@ -663,12 +721,8 @@ wireBracketGenerateButton(btnGenerateFinalPhase, {
   phaseKey: "finalPhase",
   stage: "finale",
   doneMessage: "Phase finale générée",
-  // Une équipe forfait AVANT ce tirage (donc encore en phase de poules)
-  // libère sa place : la suivante de sa poule est qualifiée à sa place,
-  // plutôt que de lui laisser une place vide en phase finale qu'elle
-  // perdrait automatiquement à chaque tour (voir seedTeamsByPoolRange).
-  getSeededTeams: t => seedQualifiedTeams(t.pools, t.qualifiersPerPool, new Set(t.forfeitedTeamIds || [])),
-  getRankOffset: () => 0,
+  getSeededTeams: BRACKET_PHASES.finalPhase.getSeededTeams,
+  getRankOffset: BRACKET_PHASES.finalPhase.getRankOffset,
   notEnoughMessage: "Il faut au moins 2 équipes qualifiées pour lancer une phase finale."
 });
 
@@ -676,8 +730,8 @@ wireBracketGenerateButton(btnGenerateConsolationPhase, {
   phaseKey: "consolationPhase",
   stage: "classement",
   doneMessage: "Consolante générée",
-  getSeededTeams: t => seedNonQualifiedTeams(t.pools, t.qualifiersPerPool, new Set(t.forfeitedTeamIds || [])),
-  getRankOffset: t => seedQualifiedTeams(t.pools, t.qualifiersPerPool, new Set(t.forfeitedTeamIds || [])).length,
+  getSeededTeams: BRACKET_PHASES.consolationPhase.getSeededTeams,
+  getRankOffset: BRACKET_PHASES.consolationPhase.getRankOffset,
   notEnoughMessage: "Il faut au moins 2 équipes non qualifiées pour générer une consolante."
 });
 

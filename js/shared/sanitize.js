@@ -588,6 +588,13 @@ function cleanPhase(phase) {
     rounds: phase.rounds.map(cleanPhaseRound),
     finalRanking: null
   };
+  // Tirage d'origine (voir bracketPhaseStatus, engine.js) : identifiants
+  // d'équipes ; écarté s'il n'est pas valide (il est alors reconstitué).
+  const cleanIds = list => (Array.isArray(list) && list.length <= 128 && list.every(id => cleanInt(id, 0, 9999) !== undefined) ? [...list] : undefined);
+  const seeding = cleanIds(phase.seeding);
+  if (seeding) out.seeding = seeding;
+  const seedingForfeits = cleanIds(phase.seedingForfeits);
+  if (seedingForfeits) out.seedingForfeits = seedingForfeits;
   if (Array.isArray(phase.finalRanking)) {
     out.finalRanking = phase.finalRanking.slice(0, 128).map(r => {
       if (!isPlainObject(r)) throw invalidTournament("classement final");
