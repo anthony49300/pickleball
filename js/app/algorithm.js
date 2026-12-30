@@ -348,6 +348,29 @@ function computePlayerStats(players, rounds, scoresStore) {
 }
 
 /**
+ * Tours figés des formats montante-descendante et mexicano : ceux de
+ * getFrozenRounds (jusqu'au dernier tour noté) ET tous ceux jusqu'au dernier
+ * tour lancé (bouton « Lancer le tour » ou premier score complet, voir
+ * startedRounds dans l'état). Un tour lancé se joue sur le terrain : corriger
+ * un score d'un tour précédent ne doit plus jamais changer ses équipes.
+ * @param {{rounds: Array, benches: Array}|null} previousResult
+ * @param {Object} scoresStore
+ * @param {number[]} startedRounds - index (0-based) des tours lancés
+ * @returns {Array<{matches: Array, benched: string[]}>}
+ */
+function getDynamicFrozenRounds(previousResult, scoresStore, startedRounds = []) {
+  if (!previousResult || !previousResult.rounds) return [];
+  const scored = getFrozenRounds(previousResult, scoresStore).length;
+  const lastStarted = Math.max(-1, ...startedRounds.filter(r => Number.isInteger(r) && r < previousResult.rounds.length));
+  const count = Math.max(scored, lastStarted + 1);
+  const frozen = [];
+  for (let r = 0; r < count; r++) {
+    frozen.push({ matches: previousResult.rounds[r], benched: previousResult.benches[r] || [] });
+  }
+  return frozen;
+}
+
+/**
  * Extrait les N paires les plus fréquentes à partir d'une Map de statistiques.
  */
 function topPairs(map, limit = 15) {
@@ -1042,11 +1065,12 @@ function scheduleDynamicFormat(format, players, numCourts, numRounds, seedText, 
       return !pres || (roundNumber >= pres.start && roundNumber <= pres.end);
     });
     absents.push(players.filter(p => !active.includes(p)));
-    provisional.push(uncertain);
 
     let matches;
     let benched;
     const frozen = frozenRounds[r];
+    // Un tour figé (commencé ou lancé) ne changera plus : jamais provisoire.
+    provisional.push(uncertain && !frozen);
     if (frozen) {
       matches = frozen.matches;
       benched = frozen.benched;

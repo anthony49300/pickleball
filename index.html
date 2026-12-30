@@ -303,6 +303,14 @@
           <div id="sessionStepper" class="dots" role="group" aria-label="Tours de la session"></div>
           <p id="meta" class="subtle meta"></p>
 
+          <!-- Formats montante-descendante et mexicano : lancer le tour fige ses
+               équipes (voir navigation.js, refreshRoundStartBar). -->
+          <div id="roundStartBar" class="round-start" hidden>
+            <button type="button" id="startRoundBtn" class="secondary">Lancer le tour</button>
+            <button type="button" id="cancelStartBtn" class="secondary" hidden>Annuler le lancement</button>
+            <p class="hint" id="roundStartNote"></p>
+          </div>
+
           <div id="schedule" class="schedule"></div>
 
           <div class="cta-bar">

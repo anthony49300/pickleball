@@ -32,7 +32,8 @@ const assert = require("assert");
 const algoPath = path.join(__dirname, "..", "js", "app", "algorithm.js");
 const code = fs.readFileSync(algoPath, "utf8");
 vm.runInThisContext(code, { filename: algoPath });
-const { scheduleRotations, matchScoreKey, readMatchScore, writeMatchScore, getFrozenRounds, bestSplitForFour, levelGapPenalty, countSessionPairs, buildPriorCounts, adaptPresenceToRounds } = global;
+const { scheduleRotations, matchScoreKey, readMatchScore, writeMatchScore, getFrozenRounds, bestSplitForFour, levelGapPenalty, countSessionPairs, buildPriorCounts, adaptPresenceToRounds,
+  scheduleDynamicFormat, getDynamicFrozenRounds } = global;
 
 let passed = 0;
 let failed = 0;
@@ -440,6 +441,32 @@ test("sessions enregistrées avant la sélection des pauses v2 : planning et sco
     if (sc && sc["1"] != null && sc["2"] != null) found++;
   }));
   assert.strictEqual(found, Object.keys(state.sc).length, "chaque score enregistré retrouve son match");
+});
+
+test("formats dynamiques : corriger un score du tour 1 ne change pas le tour 2 déjà lancé", () => {
+  // Repro : tour 1 noté, tour 2 lancé (en cours de jeu, sans score), puis
+  // correction d'un score du tour 1 qui inverse le vainqueur.
+  for (const format of ["montante", "mexicano"]) {
+    const players = makePlayers(8);
+    const run = (scores, frozen) => scheduleDynamicFormat(format, [...players], 2, 4, "lance", DEFAULT_OPTIONS, noPresence(), frozen, {}, scores);
+    const scores = Object.create(null);
+    let result = run(scores, []);
+    result.rounds[0].forEach(m => { writeMatchScore(scores, 0, m, "1", 11); writeMatchScore(scores, 0, m, "2", 5); });
+    result = run(scores, getDynamicFrozenRounds(result, scores, [1]));
+    const round2 = JSON.stringify(result.rounds[1]);
+
+    // Correction : sur le terrain 1 du tour 1, c'est finalement l'équipe 2 qui gagne.
+    const m0 = result.rounds[0][0];
+    writeMatchScore(scores, 0, m0, "1", 6);
+    writeMatchScore(scores, 0, m0, "2", 11);
+    const corrected = run(scores, getDynamicFrozenRounds(result, scores, [1]));
+    assert.strictEqual(JSON.stringify(corrected.rounds[1]), round2, `${format} : le tour 2 lancé a changé`);
+    assert.strictEqual(corrected.provisional[1], false, `${format} : un tour lancé n'est jamais provisoire`);
+
+    // Sans tour lancé, le tour 2 suit bien la correction (comportement voulu).
+    const notStarted = run(scores, getDynamicFrozenRounds(result, scores, []));
+    assert.notStrictEqual(JSON.stringify(notStarted.rounds[1]), round2, `${format} : le tour 2 non lancé aurait dû être recalculé`);
+  }
 });
 
 // ---------------------------------------------------------------------------

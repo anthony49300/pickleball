@@ -220,6 +220,14 @@ function sanitizeRotationState(raw, report = {}) {
   // Format de session (voir scheduleDynamicFormat, algorithm.js).
   if (["equilibre", "montante", "mexicano"].includes(raw.fmt)) out.fmt = raw.fmt;
 
+  // Tours lancés (formats montante-descendante et mexicano, voir
+  // getDynamicFrozenRounds) : index 0-49 sans doublon, dans l'ordre.
+  if (raw.st !== undefined) {
+    out.st = Array.isArray(raw.st)
+      ? [...new Set(raw.st.filter(r => cleanInt(r, 0, 49) !== undefined))].sort((a, b) => a - b)
+      : [];
+  }
+
   // Planning enregistré (voir savedPlanForState, state-and-groups.js) : écarté
   // en entier au moindre défaut, la page recalcule alors le planning.
   const pl = cleanSavedPlan(raw.pl);

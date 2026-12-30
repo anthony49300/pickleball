@@ -24,7 +24,67 @@ const elCurrentSessionCard = document.getElementById("currentSessionCard");
 const elCurrentSessionProgress = document.getElementById("currentSessionProgress");
 const elCurrentSessionMeta = document.getElementById("currentSessionMeta");
 
+const elRoundStartBar = document.getElementById("roundStartBar");
+const btnStartRound = document.getElementById("startRoundBtn");
+const btnCancelStart = document.getElementById("cancelStartBtn");
+const elRoundStartNote = document.getElementById("roundStartNote");
+
 let viewedRound = 0;
+
+/** Le tour `r` a-t-il au moins une valeur de score saisie ? */
+function roundHasAnyScore(rounds, r) {
+  return rounds[r].some((match, mIdx) => {
+    const sc = readMatchScore(window.__PB_SCORES__, r, mIdx, match);
+    return !!sc && (sc["1"] != null || sc["2"] != null);
+  });
+}
+
+/**
+ * Formats montante-descendante et mexicano : « Lancer le tour » fige les
+ * équipes du tour affiché (voir getDynamicFrozenRounds). Impossible tant que
+ * le tour est provisoire ; un lancement par erreur s'annule tant que le tour
+ * n'a aucun score.
+ */
+function refreshRoundStartBar(result, r) {
+  if (!elRoundStartBar) return;
+  const dynamic = isDynamicFormat(window.__PB_SCHEDULE_INPUTS__?.format);
+  elRoundStartBar.hidden = !dynamic || !result.rounds[r].length;
+  if (elRoundStartBar.hidden) return;
+
+  const started = isRoundStarted(r);
+  const provisional = !!result.provisional?.[r];
+  btnStartRound.hidden = started;
+  btnStartRound.disabled = provisional;
+  btnCancelStart.hidden = !started || roundHasAnyScore(result.rounds, r);
+  elRoundStartNote.textContent = started
+    ? "Tour lancé : ses équipes ne changeront plus, même si un score précédent est corrigé."
+    : provisional
+      ? "Saisissez d'abord tous les scores des tours précédents : ce tour peut encore changer."
+      : "Lancez le tour quand les joueurs sont sur le terrain : ses équipes ne changeront plus.";
+}
+
+if (btnStartRound) {
+  btnStartRound.addEventListener("click", () => {
+    startRound(viewedRound);
+    autoSaveState();
+    refreshPlayView();
+    showToast(`Tour ${viewedRound + 1} lancé`);
+  });
+}
+
+if (btnCancelStart) {
+  btnCancelStart.addEventListener("click", () => {
+    const r = viewedRound;
+    const before = JSON.stringify(window.__PB_LAST_RESULT__.rounds[r]);
+    window.__PB_STARTED_ROUNDS__ = window.__PB_STARTED_ROUNDS__.filter(i => i !== r);
+    // Le tour redevient recalculable : il suit de nouveau les scores précédents.
+    if (r > 0) recomputeDynamicSchedule(r - 1);
+    autoSaveState();
+    refreshPlayView();
+    const changed = JSON.stringify(window.__PB_LAST_RESULT__.rounds[r]) !== before;
+    showToast(changed ? `Lancement annulé : tour ${r + 1} recalculé avec les derniers scores` : `Lancement du tour ${r + 1} annulé`);
+  });
+}
 
 function showRound(idx) {
   const rounds = window.__PB_LAST_RESULT__?.rounds;
@@ -70,6 +130,7 @@ function refreshPlayView() {
   const allComplete = rounds.every((_, i) => isRoundComplete(rounds, i));
 
   elRoundNum.innerHTML = `Tour ${r + 1}<span> / ${total}</span>`;
+  refreshRoundStartBar(result, r);
   elRoundStatus.textContent = complete ? "Scores saisis" : r === activeIdx ? "En cours" : r > activeIdx ? "À venir" : "Scores incomplets";
   elRoundStatus.classList.toggle("is-live", !complete && r === activeIdx);
   btnPrevRound.disabled = r === 0;
