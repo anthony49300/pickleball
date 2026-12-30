@@ -256,6 +256,10 @@
 
           <div id="tournamentProgress" class="t-progress" aria-label="Avancement du tournoi" hidden></div>
 
+          <!-- Phase finale ou consolante tirée avec des qualifiés qui ne
+               correspondent plus aux poules (voir renderBracketStaleWarnings). -->
+          <div id="bracketStaleWarnings" class="stale-warnings"></div>
+
           <div class="stage-tabs" role="tablist" aria-label="Phase du tournoi">
             <button type="button" role="tab" class="stage-tab" data-stage="poules" aria-selected="true">Poules<span class="stage-count" data-stage-count="poules" hidden></span></button>
             <button type="button" role="tab" class="stage-tab" data-stage="finale" aria-selected="false">Phase finale<span class="stage-count" data-stage-count="finale" hidden></span></button>

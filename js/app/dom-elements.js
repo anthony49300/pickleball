@@ -89,6 +89,9 @@ window.__PB_BENCH_VERSION__ = 2;
 // savedPlanForState dans state-and-groups.js), rejoué tel quel au lieu d'être
 // recalculé. null pour une nouvelle session.
 window.__PB_SAVED_PLAN__ = null;
+// Formats montante-descendante et mexicano : index (0-based) des tours lancés,
+// dont les équipes ne changent plus (voir getDynamicFrozenRounds).
+window.__PB_STARTED_ROUNDS__ = [];
 let currentHeatmapMode = "teammates";
 
 // Le câblage des steppers numériques (+/-) et des sliders est dans

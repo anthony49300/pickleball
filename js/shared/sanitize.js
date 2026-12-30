@@ -220,6 +220,14 @@ function sanitizeRotationState(raw, report = {}) {
   // Format de session (voir scheduleDynamicFormat, algorithm.js).
   if (["equilibre", "montante", "mexicano"].includes(raw.fmt)) out.fmt = raw.fmt;
 
+  // Tours lancés (formats montante-descendante et mexicano, voir
+  // getDynamicFrozenRounds) : index 0-49 sans doublon, dans l'ordre.
+  if (raw.st !== undefined) {
+    out.st = Array.isArray(raw.st)
+      ? [...new Set(raw.st.filter(r => cleanInt(r, 0, 49) !== undefined))].sort((a, b) => a - b)
+      : [];
+  }
+
   // Planning enregistré (voir savedPlanForState, state-and-groups.js) : écarté
   // en entier au moindre défaut, la page recalcule alors le planning.
   const pl = cleanSavedPlan(raw.pl);
@@ -580,6 +588,13 @@ function cleanPhase(phase) {
     rounds: phase.rounds.map(cleanPhaseRound),
     finalRanking: null
   };
+  // Tirage d'origine (voir bracketPhaseStatus, engine.js) : identifiants
+  // d'équipes ; écarté s'il n'est pas valide (il est alors reconstitué).
+  const cleanIds = list => (Array.isArray(list) && list.length <= 128 && list.every(id => cleanInt(id, 0, 9999) !== undefined) ? [...list] : undefined);
+  const seeding = cleanIds(phase.seeding);
+  if (seeding) out.seeding = seeding;
+  const seedingForfeits = cleanIds(phase.seedingForfeits);
+  if (seedingForfeits) out.seedingForfeits = seedingForfeits;
   if (Array.isArray(phase.finalRanking)) {
     out.finalRanking = phase.finalRanking.slice(0, 128).map(r => {
       if (!isPlainObject(r)) throw invalidTournament("classement final");

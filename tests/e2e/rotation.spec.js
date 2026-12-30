@@ -371,6 +371,72 @@ test("groupe enregistré avec les niveaux : retrouvés après « Tout réinitial
   expectNoProblems(problems);
 });
 
+for (const format of ["montante", "mexicano"]) {
+  test(`${format} : correction du tour 1 pendant que le tour 2 est lancé`, async ({ page }) => {
+    await addPlayers(page, PLAYERS);
+    await typeStepper(page, "rounds", 4);
+    await page.locator("#sessionFormat").selectOption(format);
+    await generate(page);
+    await scoreRound(page, 0);
+
+    // Tour 3 : provisoire, « Lancer le tour » désactivé et expliqué.
+    await page.locator('#sessionStepper .dot[data-round="2"]').click();
+    await expect(page.locator("#startRoundBtn")).toBeDisabled();
+    await expect(page.locator("#roundStartNote")).toContainText("tours précédents");
+
+    // Tour 2 : lancé.
+    await page.locator('#sessionStepper .dot[data-round="1"]').click();
+    await expect(page.locator("#startRoundBtn")).toBeEnabled();
+    await page.locator("#startRoundBtn").click();
+    await expect(page.locator("#roundStartNote")).toContainText("lancé");
+    const round2 = await page.evaluate(() => JSON.stringify(window.__PB_LAST_RESULT__.rounds[1]));
+
+    // Correction du tour 1 : le terrain 1 change de vainqueur.
+    await page.locator('#sessionStepper .dot[data-round="0"]').click();
+    const t1 = page.locator('#schedule .round[data-round="0"] .score-input');
+    await t1.nth(0).fill("6");
+    await t1.nth(1).fill("11");
+    await expect(page.locator("#appToast")).toContainText("tour 2 déjà lancé, conservé");
+    expect(await page.evaluate(() => JSON.stringify(window.__PB_LAST_RESULT__.rounds[1]))).toBe(round2);
+
+    // Conservé au rechargement.
+    await page.reload();
+    await goTo(page, "jouer");
+    expect(await page.evaluate(() => JSON.stringify(window.__PB_LAST_RESULT__.rounds[1]))).toBe(round2);
+    expect(await page.evaluate(() => window.__PB_STARTED_ROUNDS__)).toEqual([0, 1]);
+
+    // Annuler le lancement (aucun score sur le tour 2) : le tour suit de nouveau les scores.
+    await page.locator('#sessionStepper .dot[data-round="1"]').click();
+    await page.locator("#cancelStartBtn").click();
+    await expect(page.locator("#startRoundBtn")).toBeVisible();
+    expect(await page.evaluate(() => window.__PB_STARTED_ROUNDS__)).toEqual([0]);
+    expectNoProblems(problems);
+  });
+}
+
+test("mexicano : classement à la moyenne de points, « pas encore joué » en fin de liste", async ({ page }) => {
+  await addPlayers(page, [...PLAYERS, "Inès", "Karim"]); // 10 joueurs : 2 en pause au tour 1
+  await typeStepper(page, "rounds", 3);
+  await page.locator("#sessionFormat").selectOption("mexicano");
+  await generate(page);
+  await scoreRound(page, 0);
+  const benched = await page.evaluate(() => window.__PB_LAST_RESULT__.benches[0]);
+  await goTo(page, "classement");
+
+  await expect(page.locator("#rankingTiebreakNote")).toContainText("moyenne de points marqués par match");
+  const cards = page.locator("#rankingCards .rk");
+  await expect(cards).toHaveCount(10);
+  await expect(cards.first().locator(".diff")).toContainText("pts/match");
+  for (const name of benched) {
+    await expect(page.locator("#rankingCards .rk", { hasText: name }).locator(".rk-name small")).toHaveText("pas encore joué");
+  }
+  const lastNames = await cards.locator(".rk-name").evaluateAll(els => els.slice(-2).map(e => e.firstChild.textContent.trim()));
+  expect(lastNames.sort()).toEqual([...benched].sort());
+  await expect(page.locator("#podiumContainer .pod-sub").first()).toContainText("pts/match");
+  for (const name of benched) await expect(page.locator("#podiumContainer")).not.toContainText(name);
+  expectNoProblems(problems);
+});
+
 test("chaque écran : aucune erreur, rien ne dépasse en largeur", async ({ page }) => {
   await addPlayers(page, [...PLAYERS, "Inès", "Karim-Alexandre de la Fontaine"]);
   await generate(page);

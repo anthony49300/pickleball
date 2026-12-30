@@ -561,7 +561,7 @@ function seedNonQualifiedTeams(pools, qualifiersPerPool, forfeitedTeamIds) {
  *   pour les matchs de classement, qui jouent pour les places N+1..)
  * @returns {{bracketSize:number, rankOffset:number, segments:Array, rounds:Array, finalRanking:null}}
  */
-function buildFinalPhase(seededTeams, rankOffset = 0) {
+function buildFinalPhase(seededTeams, rankOffset = 0, forfeitsAtSeeding = []) {
   const bracketSize = nextPowerOfTwo(seededTeams.length);
   const order = seedOrder(bracketSize);
   const slots = order.map(seedNum => {
@@ -574,8 +574,65 @@ function buildFinalPhase(seededTeams, rankOffset = 0) {
     rankOffset,
     segments: [{ id: "seg-1", rankStart: 1 + rankOffset, rankSize: bracketSize, slots, scores: {} }],
     rounds: [],
-    finalRanking: null
+    finalRanking: null,
+    // Tirage d'origine (voir bracketPhaseStatus) : équipes dans l'ordre des
+    // têtes de série, et forfaits déjà déclarés à ce moment-là.
+    seeding: seededTeams.map(team => team.id),
+    seedingForfeits: [...forfeitsAtSeeding]
   };
+}
+
+/**
+ * Tirage d'origine d'une phase (identifiants d'équipes dans l'ordre des
+ * têtes de série). Pour une phase tirée avant l'enregistrement de ce champ,
+ * il est reconstitué depuis le premier tour du tableau (segment "seg-1",
+ * joué ou non), avec l'ordre des places de seedOrder.
+ * @returns {number[]|null}
+ */
+function phaseSeeding(phase) {
+  if (!phase) return null;
+  if (Array.isArray(phase.seeding)) return phase.seeding;
+  const firstRound = phase.rounds.find(r => r.segmentId === "seg-1");
+  const slots = firstRound
+    ? firstRound.pairs.flat()
+    : phase.segments.find(s => s.id === "seg-1")?.slots;
+  if (!slots) return null;
+  const order = seedOrder(phase.bracketSize);
+  const seeding = [];
+  slots.forEach((slot, i) => {
+    if (slot.team) seeding[order[i] - 1] = slot.team.id;
+  });
+  return seeding.filter(id => id !== undefined);
+}
+
+/** Au moins un score saisi dans le tableau (repos et forfaits ne comptent pas) ? */
+function phaseHasBracketScores(phase) {
+  const hasScore = scores => Object.values(scores || {}).some(s => s && (s.a != null || s.b != null));
+  return !!phase && (phase.segments.some(s => hasScore(s.scores)) || phase.rounds.some(r => hasScore(r.scores)));
+}
+
+/**
+ * Le tirage d'une phase (finale ou consolante) correspond-il encore aux
+ * classements de poule ? Un score de poule corrigé après le tirage peut
+ * changer les qualifiés ou leur ordre. Le tirage actuel est recalculé avec
+ * les forfaits connus AU MOMENT du tirage : un forfait déclaré ensuite a sa
+ * propre règle (défaites automatiques) et ne doit pas être signalé ici.
+ * Rien n'est signalé tant qu'une poule est incomplète (correction en cours).
+ * @param {Object} tournament
+ * @param {"finalPhase"|"consolationPhase"} phaseKey
+ * @returns {{stale: boolean, hasScores: boolean}}
+ */
+function bracketPhaseStatus(tournament, phaseKey) {
+  const phase = tournament?.[phaseKey];
+  const seeding = phaseSeeding(phase);
+  if (!seeding || !tournament.pools.every(isPoolComplete)) return { stale: false, hasScores: phaseHasBracketScores(phase) };
+  const forfeits = new Set(Array.isArray(phase.seedingForfeits)
+    ? phase.seedingForfeits
+    : (tournament.forfeitedTeamIds || []).filter(id => !seeding.includes(id)));
+  const seed = phaseKey === "finalPhase" ? seedQualifiedTeams : seedNonQualifiedTeams;
+  const current = seed(tournament.pools, tournament.qualifiersPerPool, forfeits).map(team => team.id);
+  const stale = current.length !== seeding.length || current.some((id, i) => id !== seeding[i]);
+  return { stale, hasScores: phaseHasBracketScores(phase) };
 }
 
 /**

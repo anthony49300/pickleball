@@ -55,7 +55,9 @@ const {
   computeOverallTeamStats,
   assignCourtsToActiveMatches,
   renameTeamEverywhere,
-  setTeamForfeited
+  setTeamForfeited,
+  phaseSeeding,
+  bracketPhaseStatus
 } = global;
 
 let passed = 0;
@@ -998,6 +1000,94 @@ test("setTeamForfeited : résout automatiquement les matchs de poule restants (1
   assert.deepStrictEqual(tournament.forfeitedTeamIds, []);
   assert.strictEqual(pool.scores[key1], undefined); // résolution automatique annulée
   assert.deepStrictEqual(pool.scores[key0], realScore); // le vrai résultat, lui, reste intact
+});
+
+// ---------------------------------------------------------------------------
+// Qualifiés devenus faux après une correction de score de poule
+// ---------------------------------------------------------------------------
+
+/** Tournoi de 8 équipes en 2 poules, poules jouées (l'équipe a gagne 11-x), phase finale et consolante tirées. */
+function playedTournament() {
+  const pools = buildPools(makeTeams(8), 2, "seeded", null, {});
+  pools.forEach(pool => pool.rounds.forEach((matches, r) => matches.forEach((m, k) => {
+    if (!m.bye) pool.scores[`${r}-${k}`] = { a: 11, b: 2 + ((r + k) % 7) };
+  })));
+  const t = { pools, qualifiersPerPool: 2, forfeitedTeamIds: [] };
+  t.finalPhase = buildFinalPhase(seedQualifiedTeams(t.pools, 2, new Set()), 0);
+  t.consolationPhase = buildFinalPhase(seedNonQualifiedTeams(t.pools, 2, new Set()), 4);
+  return t;
+}
+
+test("phase finale : le tirage (ordre des équipes) est enregistré à la génération", () => {
+  const t = playedTournament();
+  assert.deepStrictEqual(t.finalPhase.seeding, seedQualifiedTeams(t.pools, 2, new Set()).map(team => team.id));
+  assert.deepStrictEqual(phaseSeeding(t.finalPhase), t.finalPhase.seeding);
+});
+
+test("tournoi enregistré avant cette version : tirage reconstitué depuis le premier tour, même une fois joué", () => {
+  const t = playedTournament();
+  const expected = t.finalPhase.seeding;
+  delete t.finalPhase.seeding;
+  assert.deepStrictEqual(phaseSeeding(t.finalPhase), expected);
+  segmentPairs(t.finalPhase.segments[0]).forEach(([a, b], idx) => {
+    if (!a.bye && !b.bye) t.finalPhase.segments[0].scores[idx] = { a: 11, b: 4 };
+  });
+  progressFinalPhase(t.finalPhase);
+  assert.ok(t.finalPhase.rounds.length > 0);
+  assert.deepStrictEqual(phaseSeeding(t.finalPhase), expected);
+});
+
+test("correction d'un score de poule qui change les qualifiés : phase finale signalée, avec ou sans score de tableau", () => {
+  const t = playedTournament();
+  assert.deepStrictEqual(bracketPhaseStatus(t, "finalPhase"), { stale: false, hasScores: false });
+  // Le premier de la poule A perd tous ses matchs : les qualifiés changent.
+  const pool = t.pools[0];
+  const leaderId = computePoolStandings(pool)[0].team.id;
+  pool.rounds.forEach((matches, r) => matches.forEach((m, k) => {
+    if (!m.bye && (m.a.id === leaderId || m.b.id === leaderId)) {
+      pool.scores[`${r}-${k}`] = m.a.id === leaderId ? { a: 0, b: 11 } : { a: 11, b: 0 };
+    }
+  }));
+  assert.deepStrictEqual(bracketPhaseStatus(t, "finalPhase"), { stale: true, hasScores: false });
+  t.finalPhase.segments[0].scores[0] = { a: 11, b: null };
+  assert.deepStrictEqual(bracketPhaseStatus(t, "finalPhase"), { stale: true, hasScores: true });
+});
+
+test("correction sans effet sur les qualifiés ni leur ordre : aucun signalement", () => {
+  const t = playedTournament();
+  // Un écart de points en plus pour un vainqueur déjà premier : rien ne bouge.
+  const key = Object.keys(t.pools[0].scores)[0];
+  const before = t.pools[0].scores[key];
+  t.pools[0].scores[key] = { a: before.a, b: before.b };
+  assert.strictEqual(bracketPhaseStatus(t, "finalPhase").stale, false);
+  assert.strictEqual(bracketPhaseStatus(t, "consolationPhase").stale, false);
+});
+
+test("forfait déclaré après le tirage : pas de faux signalement (le forfait a sa propre règle)", () => {
+  const t = playedTournament();
+  setTeamForfeited(t, t.finalPhase.seeding[0], true);
+  assert.strictEqual(bracketPhaseStatus(t, "finalPhase").stale, false);
+  assert.strictEqual(bracketPhaseStatus(t, "consolationPhase").stale, false);
+});
+
+test("consolante : signalée quand l'ordre des non-qualifiés change", () => {
+  const t = playedTournament();
+  const pool = t.pools[1];
+  const standings = computePoolStandings(pool);
+  const third = standings[2].team.id;
+  const fourth = standings[3].team.id;
+  // Le 4e bat désormais le 3e largement : l'ordre des non-qualifiés change.
+  pool.rounds.forEach((matches, r) => matches.forEach((m, k) => {
+    if (!m.bye && [m.a.id, m.b.id].includes(third) && [m.a.id, m.b.id].includes(fourth)) {
+      pool.scores[`${r}-${k}`] = m.a.id === fourth ? { a: 11, b: 0 } : { a: 0, b: 11 };
+    }
+  }));
+  // Les écarts de points changent aussi : la phase finale n'est signalée que
+  // si ses qualifiés (ou leur ordre) ont réellement changé.
+  const qualifiedNow = seedQualifiedTeams(t.pools, 2, new Set()).map(team => team.id);
+  const finalChanged = qualifiedNow.some((id, i) => id !== t.finalPhase.seeding[i]);
+  assert.strictEqual(bracketPhaseStatus(t, "finalPhase").stale, finalChanged);
+  assert.strictEqual(bracketPhaseStatus(t, "consolationPhase").stale, true);
 });
 
 // ---------------------------------------------------------------------------

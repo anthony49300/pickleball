@@ -89,8 +89,21 @@ function updateRankings() {
   const result = window.__PB_LAST_RESULT__;
   if (!result) return;
   
+  // Mexicano : classé avec le même comparateur que ses groupes (moyenne de
+  // points par match, voir compareMexicanoStanding dans algorithm.js).
+  const inputs = window.__PB_SCHEDULE_INPUTS__;
+  const mexicano = inputs?.format === "mexicano";
   const { sortedPlayers, pairWins, hasAnyScore, scoredMatches, totalMatches } =
-    computePlayerStats(parsePlayers(elPlayers.value), result.rounds, window.__PB_SCORES__);
+    computePlayerStats(parsePlayers(elPlayers.value), result.rounds, window.__PB_SCORES__, mexicano
+      ? { format: "mexicano", levels: window.__PB_LEVELS__, seedText: inputs.seedText, seedPlayers: inputs.players }
+      : {});
+
+  const elTiebreakNote = document.getElementById("rankingTiebreakNote");
+  if (elTiebreakNote) {
+    elTiebreakNote.textContent = mexicano
+      ? "Mexicano : classement à la moyenne de points marqués par match, puis au nombre de victoires, puis au niveau. Les joueurs qui n'ont pas encore joué sont en fin de liste."
+      : "En cas d'égalité : taux de victoire, puis écart moyen par match, puis nombre de victoires.";
+  }
 
   if (!hasAnyScore) {
     elRankingSection.hidden = true;
@@ -99,7 +112,7 @@ function updateRankings() {
   
   elRankingSection.hidden = false;
 
-  renderPodium(sortedPlayers);
+  renderPodium(sortedPlayers.filter(p => !p.notPlayed), mexicano);
   renderBadges(sortedPlayers, pairWins);
 
   const elRankingSummary = document.getElementById("rankingSummary");
@@ -125,8 +138,9 @@ function updateRankings() {
       p,
       rank: i + 1,
       name: escapeHtml(p.name),
-      diff: fmtDiff(p.diff),
-      diffClass: diffClassOf(p.diff),
+      // Valeur principale de la carte : écart de points, ou moyenne en mexicano.
+      diff: mexicano ? (p.notPlayed ? "—" : fmtDecimal(p.avgPoints)) : fmtDiff(p.diff),
+      diffClass: mexicano ? "" : diffClassOf(p.diff),
       winPct: p.m > 0 ? Math.round((p.w / p.m) * 100) : 0,
       avgPf: fmtDecimal(p.m > 0 ? p.pf / p.m : 0),
       avgPa: fmtDecimal(p.m > 0 ? p.pa / p.m : 0),
@@ -165,8 +179,8 @@ function updateRankings() {
         <details>
           <summary>
             <span class="rk-pos">${Number(r.rank)}</span>
-            <span class="rk-name">${r.name}<small>${Number(r.p.w)} V · ${Number(r.p.l)} D · ${Number(r.p.m)} match${r.p.m > 1 ? "s" : ""}</small></span>
-            <span class="diff ${r.diffClass}">${escapeHtml(r.diff)}</span>
+            <span class="rk-name">${r.name}<small>${r.p.notPlayed ? "pas encore joué" : `${Number(r.p.w)} V · ${Number(r.p.l)} D · ${Number(r.p.m)} match${r.p.m > 1 ? "s" : ""}`}</small></span>
+            <span class="diff ${r.diffClass}">${escapeHtml(r.diff)}${mexicano && !r.p.notPlayed ? `<small class="diff-unit">pts/match</small>` : ""}</span>
             <svg class="rk-chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="6 9 12 15 18 9"/></svg>
           </summary>
           <div class="rk-detail">
@@ -183,7 +197,7 @@ function updateRankings() {
   }
 }
 
-function renderPodium(sorted) {
+function renderPodium(sorted, mexicano = false) {
   if (sorted.length < 3) {
     elPodiumContainer.innerHTML = "";
     return;
@@ -192,7 +206,9 @@ function renderPodium(sorted) {
   const step = (p, cls, place) => `
     <div class="pod ${cls}">
       <span class="pod-name">${escapeHtml(p.name)}</span>
-      <span class="pod-sub">${Number(p.w)} V · ${p.diff > 0 ? "+" : ""}${Number(p.diff)}</span>
+      <span class="pod-sub">${mexicano
+        ? `${escapeHtml(fmtDecimal(p.avgPoints))} pts/match · ${Number(p.w)} V`
+        : `${Number(p.w)} V · ${p.diff > 0 ? "+" : ""}${Number(p.diff)}`}</span>
       <div class="pod-bar" aria-label="${place}e place">${place}</div>
     </div>`;
 

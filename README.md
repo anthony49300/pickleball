@@ -64,6 +64,8 @@ Le mode **Tournoi** (sélecteur **Rotation ▾** en haut de l'écran) joue en é
 | **Classement** | Classement final avec podium (dès que la phase finale ou la consolante est résolue), puis classements de poule, où l'on peut renommer une équipe ou la déclarer forfait. |
 | **Historique** | Le tournoi en cours et les tournois enregistrés. |
 
+**Correction d'un score de poule après le tirage** : si les qualifiés (ou leur ordre) ne correspondent plus, un avertissement le signale sur l'écran Jouer avec **Mettre à jour la phase finale** (ou **la consolante**). Rien n'est refait automatiquement ; s'il y a déjà des scores dans le tableau, une confirmation explique qu'ils seront effacés.
+
 ---
 
 ## Préparer une session
@@ -84,7 +86,9 @@ L'écran **Préparer** contient deux blocs.
   - **Montante-descendante** : le terrain 1 est le plus haut ; à chaque tour, les gagnants montent d'un terrain et les perdants descendent (les gagnants du terrain 1 et les perdants du dernier restent), puis les équipes sont reformées sur chaque terrain pour changer de partenaire.
   - **Mexicano** : avant chaque tour, les joueurs sont classés par points marqués et regroupés par 4 (le meilleur groupe sur le terrain 1) ; dans chaque groupe, le 1er et le 4e affrontent le 2e et le 3e.
 
-  Dans ces deux derniers formats, chaque tour dépend des scores du précédent : les tours suivants s'affichent en **provisoire** (mention et cartes atténuées) et se mettent à jour à chaque score saisi. Un tour commencé ne change plus. Les pauses suivent les mêmes règles qu'en format équilibré.
+  Dans ces deux derniers formats, chaque tour dépend des scores du précédent : les tours suivants s'affichent en **provisoire** (mention et cartes atténuées) et se mettent à jour à chaque score saisi. **Lancer le tour** (écran Jouer), ou y saisir un premier score complet, fige ses équipes : corriger ensuite un score d'un tour précédent ne les change plus (un message indique les tours conservés et ceux mis à jour). Le bouton est désactivé tant que le tour est provisoire, et un lancement par erreur s'annule tant que le tour n'a aucun score. Les pauses suivent les mêmes règles qu'en format équilibré.
+
+  En **mexicano**, groupes et classement utilisent la **moyenne de points par match joué** (puis les victoires, puis le niveau) : une pause ne pénalise pas. Un joueur qui n'a pas encore joué est placé selon son niveau pour former les groupes, et figure en fin de classement (« pas encore joué »).
 - **Noms des terrains** *(optionnel)* : par défaut « Terrain 1 », « Terrain 2 »… ; vous pouvez les nommer (ex. « Court central, Court 2 »).
 - **Pas de pause deux fois de suite** : un joueur n'est jamais en pause sur deux tours consécutifs.
 - **Varier d'une semaine à l'autre** *(activé par défaut)* : l'application se souvient des duos et oppositions joués lors des dernières sessions sur cet appareil (tours notés uniquement) et évite de les refaire. La dernière session compte le plus, les 3 précédentes de moins en moins. Rien à enregistrer à la main : cette mémoire est indépendante de l'historique, et effacée par « Tout réinitialiser ». Le planning d'une session est enregistré avec elle (sauvegarde, historique, lien de partage) : rouverte plus tard ou sur un autre appareil, elle retrouve exactement les mêmes tours et ses scores, quelle que soit la mémoire de l'appareil.

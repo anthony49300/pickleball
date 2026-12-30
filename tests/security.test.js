@@ -226,6 +226,13 @@ test("build APK : @capacitor/cli, core et android déclarés et installés à la
   assert.strictEqual(new Set(installed).size, 1, `versions du lockfile différentes : ${installed.join(", ")}`);
 });
 
+test("tours lancés (st) : index 0-49 entiers, sans doublon, triés ; autre chose écarté", () => {
+  const clean = sanitizeRotationState({ p: "A", st: [3, 1, 1, "2", -1, 50, 2.5, PAYLOAD, 0] });
+  assert.deepStrictEqual(clean.st, [0, 1, 3]);
+  assert.deepStrictEqual(sanitizeRotationState({ p: "A", st: PAYLOAD }).st, []);
+  assert.ok(!("st" in sanitizeRotationState({ p: "A" })), "ancienne session : pas de clé ajoutée");
+});
+
 test("clés inconnues retirées (racine et tournoi)", () => {
   // JSON.parse crée une vraie clé "__proto__" (comme un lien de partage forgé).
   const rot = sanitizeRotationState(JSON.parse('{"p":"A","evil":"x","__proto__":{"polluted":true}}'));

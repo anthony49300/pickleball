@@ -97,6 +97,77 @@ test("Annuler : équipe retirée (avec son niveau)", async ({ page }) => {
   expectNoProblems(problems);
 });
 
+/** Poules jouées puis phase finale tirée (8 équipes, 2 poules, 2 qualifiés par poule). */
+async function tournamentWithFinal(page) {
+  await addTeams(page, TEAMS);
+  await page.locator("#generatePools").click();
+  await fillScores(page, "#poolsContainer");
+  await goTo(page, "jouer");
+  await page.locator('.stage-tab[data-stage="finale"]').click();
+  await page.locator("#generateFinalPhase").click();
+  await expect(page.locator("#finalPhaseContainer .match-card").first()).toBeVisible();
+}
+
+/** Le premier de la poule A perd désormais tous ses matchs (les qualifiés changent). */
+async function demoteLeaderOfPoolA(page) {
+  await page.locator('.stage-tab[data-stage="poules"]').click();
+  const edits = await page.evaluate(() => {
+    const pool = window.__PT_TOURNAMENT__.pools[0];
+    const leader = computePoolStandings(pool)[0].team.id;
+    const out = [];
+    pool.rounds.forEach((matches, r) => matches.forEach((m, k) => {
+      if (!m.bye && (m.a.id === leader || m.b.id === leader)) out.push({ r, k, leaderIsA: m.a.id === leader });
+    }));
+    return out;
+  });
+  for (const { r, k, leaderIsA } of edits) {
+    const input = side => page.locator(`#poolsContainer .score-input[data-pool="0"][data-round="${r}"][data-match="${k}"][data-side="${side}"]`);
+    await input("a").fill(leaderIsA ? "0" : "11");
+    await input("b").fill(leaderIsA ? "11" : "0");
+  }
+}
+
+test("qualifiés changés sans score de tableau : avertissement puis mise à jour de la phase finale", async ({ page }) => {
+  await tournamentWithFinal(page);
+  await expect(page.locator("#bracketStaleWarnings .callout")).toHaveCount(0);
+  await demoteLeaderOfPoolA(page);
+
+  const warning = page.locator('#bracketStaleWarnings [data-stale-phase="finalPhase"]');
+  await expect(warning).toContainText("Aucun score");
+  await warning.locator("button").click();
+  await expect(page.locator("#modalOverlay")).toBeHidden(); // pas de confirmation : rien à perdre
+  await expect(page.locator("#appToast")).toContainText("Phase finale mise à jour");
+  await expect(page.locator('#bracketStaleWarnings [data-stale-phase="finalPhase"]')).toHaveCount(0);
+  expect(await page.evaluate(() => {
+    const t = window.__PT_TOURNAMENT__;
+    return JSON.stringify(t.finalPhase.seeding) === JSON.stringify(seedQualifiedTeams(t.pools, t.qualifiersPerPool, new Set()).map(team => team.id));
+  })).toBe(true);
+  expectNoProblems(problems);
+});
+
+test("qualifiés changés avec des scores de tableau : jamais de reconstruction sans confirmation", async ({ page }) => {
+  await tournamentWithFinal(page);
+  await page.locator("#finalPhaseContainer .bracket-score-input:not([readonly])").first().fill("11");
+  const seedingBefore = await page.evaluate(() => JSON.stringify(window.__PT_TOURNAMENT__.finalPhase.seeding));
+  await demoteLeaderOfPoolA(page);
+
+  const warning = page.locator('#bracketStaleWarnings [data-stale-phase="finalPhase"]');
+  await expect(warning).toContainText("effacera");
+  // Annuler : rien ne change.
+  await warning.locator("button").click();
+  await expect(page.locator("#modalOverlay")).toBeVisible();
+  await expect(page.locator("#modalMessage")).toContainText("scores déjà saisis");
+  await page.locator("#modalCancelBtn").click();
+  expect(await page.evaluate(() => JSON.stringify(window.__PT_TOURNAMENT__.finalPhase.seeding))).toBe(seedingBefore);
+  await expect(warning).toBeVisible();
+  // Confirmer : tableau refait, scores de tableau effacés.
+  await warning.locator("button").click();
+  await confirmModal(page);
+  await expect(page.locator('#bracketStaleWarnings [data-stale-phase="finalPhase"]')).toHaveCount(0);
+  expect(await page.evaluate(() => phaseHasBracketScores(window.__PT_TOURNAMENT__.finalPhase))).toBe(false);
+  expectNoProblems(problems);
+});
+
 test("rechargement et lien de partage : le tournoi et ses scores sont retrouvés", async ({ page, browser }) => {
   await addTeams(page, TEAMS.slice(0, 6));
   await page.locator("#generatePools").click();

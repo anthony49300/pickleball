@@ -155,6 +155,7 @@ if (btnResetAll) {
     window.__PB_HIDDEN_ROUNDS__ = [];
     window.__PB_LAST_RESULT__ = null;
     window.__PB_SAVED_PLAN__ = null;
+    window.__PB_STARTED_ROUNDS__ = [];
     window.__PB_SESSION_ID__ = null;
     window.__PB_SEED_PINNED__ = false;
     window.__PB_BENCH_VERSION__ = 2;
@@ -244,6 +245,7 @@ btnGenerate.addEventListener("click", async () => {
     // Nouvelle session : sélection des pauses la plus récente.
     window.__PB_BENCH_VERSION__ = 2;
     window.__PB_SAVED_PLAN__ = null;
+    window.__PB_STARTED_ROUNDS__ = [];
   }
   generateSession(hasScores);
   // Planning prêt (pas d'erreur affichée) : on passe directement à l'écran Jouer.
@@ -279,6 +281,7 @@ if (btnNewSession) {
     window.__PB_HIDDEN_ROUNDS__ = [];
     window.__PB_LAST_RESULT__ = null;
     window.__PB_SAVED_PLAN__ = null;
+    window.__PB_STARTED_ROUNDS__ = [];
     window.__PB_SESSION_ID__ = null;
     window.__PB_SEED_PINNED__ = false;
     window.__PB_BENCH_VERSION__ = 2;
@@ -317,14 +320,19 @@ if (btnNewSession) {
       }
 
       const match = window.__PB_LAST_RESULT__?.rounds?.[r]?.[m];
+      const dynamic = isDynamicFormat(window.__PB_SCHEDULE_INPUTS__?.format);
+      if (match && dynamic) noteScoreCorrection(r, isRoundComplete(window.__PB_LAST_RESULT__.rounds, r));
       if (match) {
         writeMatchScore(window.__PB_SCORES__, r, match, t, isNaN(val) ? null : val);
+        // Formats dynamiques : un premier score complet lance le tour.
+        const sc = readMatchScore(window.__PB_SCORES__, r, m, match);
+        if (dynamic && sc && sc["1"] != null && sc["2"] != null) startRound(r);
         // Gagnant, état du terrain et alerte d'égalité (au pickleball une partie
         // ne se termine jamais à égalité : c'est sans doute une erreur de saisie).
         refreshMatchCard(e.target.closest(".match-card"));
         // Montante-descendante et mexicano : les tours suivants dépendent
-        // de ce score.
-        if (isDynamicFormat(window.__PB_SCHEDULE_INPUTS__?.format)) recomputeDynamicSchedule(r);
+        // de ce score (les tours lancés restent figés).
+        if (dynamic) recomputeDynamicSchedule(r);
       }
 
       // Frise des tours, bouton "Tour suivant", badge de l'onglet Jouer...

@@ -27,6 +27,7 @@ function getCurrentState() {
     sid: window.__PB_SESSION_ID__ || null,
     bv: window.__PB_BENCH_VERSION__,
     fmt: elSessionFormat ? elSessionFormat.value : "equilibre",
+    st: isDynamicFormat(window.__PB_SCHEDULE_INPUTS__?.format) ? [...window.__PB_STARTED_ROUNDS__] : undefined,
     pl: savedPlanForState(),
     sc: window.__PB_SCORES__ || {},
     pr: window.__PB_PRESENCE__ || {},
@@ -243,15 +244,19 @@ function generateSession(preserveScores = true) {
     // enregistré avec la session qui est rejoué, en entier : voir
     // savedPlanForState.
     const format = currentSessionFormat();
+    // Formats montante-descendante et mexicano : seuls les tours commencés
+    // (notés ou lancés) sont figés, les suivants dépendent des scores.
+    if (!preserveScores) window.__PB_STARTED_ROUNDS__ = [];
+    const started = window.__PB_STARTED_ROUNDS__;
     let frozenRounds = [];
     if (preserveScores && window.__PB_LAST_RESULT__) {
-      frozenRounds = getFrozenRounds(window.__PB_LAST_RESULT__, window.__PB_SCORES__);
+      frozenRounds = isDynamicFormat(format)
+        ? getDynamicFrozenRounds(window.__PB_LAST_RESULT__, window.__PB_SCORES__, started)
+        : getFrozenRounds(window.__PB_LAST_RESULT__, window.__PB_SCORES__);
     } else if (preserveScores && window.__PB_SAVED_PLAN__) {
       const plan = window.__PB_SAVED_PLAN__;
-      // Formats montante-descendante et mexicano : seuls les tours commencés
-      // sont figés, les suivants dépendent des scores et sont recalculés.
       frozenRounds = isDynamicFormat(format)
-        ? getFrozenRounds({ rounds: plan.r, benches: plan.b }, window.__PB_SCORES__)
+        ? getDynamicFrozenRounds({ rounds: plan.r, benches: plan.b }, window.__PB_SCORES__, started)
         : plan.r.map((matches, i) => ({ matches, benched: plan.b[i] || [] }));
     }
 
@@ -319,12 +324,63 @@ function recomputeDynamicSchedule(fromRound) {
   const inputs = window.__PB_SCHEDULE_INPUTS__;
   const previous = window.__PB_LAST_RESULT__;
   if (!inputs || !previous || !isDynamicFormat(inputs.format)) return;
-  const frozen = getFrozenRounds(previous, window.__PB_SCORES__);
+  const frozen = getDynamicFrozenRounds(previous, window.__PB_SCORES__, window.__PB_STARTED_ROUNDS__);
   window.__PB_LAST_RESULT__ = scheduleDynamicFormat(
     inputs.format, inputs.players, inputs.numCourts, inputs.numRounds, inputs.seedText, inputs.options,
     window.__PB_PRESENCE__, frozen, window.__PB_LEVELS__, window.__PB_SCORES__
   );
   refreshRoundsAfter(fromRound);
+}
+
+/** Le tour `r` est-il lancé (ses équipes ne changent plus) ? */
+function isRoundStarted(r) {
+  return window.__PB_STARTED_ROUNDS__.includes(r);
+}
+
+/** Lance le tour `r` (bouton « Lancer le tour » ou premier score complet). */
+function startRound(r) {
+  if (isRoundStarted(r)) return;
+  window.__PB_STARTED_ROUNDS__ = [...window.__PB_STARTED_ROUNDS__, r].sort((a, b) => a - b);
+}
+
+// Correction d'un score (sur un tour dont tous les scores étaient saisis) :
+// un message dit, une fois la saisie finie, quels tours suivants ont été
+// mis à jour et lesquels, déjà lancés, ont été conservés.
+let correctionSnapshot = null;
+let correctionFrom = null;
+let correctionTimer = null;
+
+/**
+ * À appeler AVANT d'enregistrer un score du tour `r` (formats dynamiques).
+ * @param {boolean} roundWasComplete - tous les scores du tour étaient saisis
+ */
+function noteScoreCorrection(r, roundWasComplete) {
+  if (!roundWasComplete && correctionSnapshot === null) return;
+  if (correctionSnapshot === null) {
+    correctionSnapshot = window.__PB_LAST_RESULT__.rounds.map(round => JSON.stringify(round));
+    correctionFrom = r;
+  }
+  correctionFrom = Math.min(correctionFrom, r);
+  clearTimeout(correctionTimer);
+  correctionTimer = setTimeout(announceCorrection, 1200);
+}
+
+function announceCorrection() {
+  const rounds = window.__PB_LAST_RESULT__?.rounds || [];
+  const changed = [];
+  rounds.forEach((round, i) => {
+    if (i > correctionFrom && JSON.stringify(round) !== correctionSnapshot[i]) changed.push(i + 1);
+  });
+  const kept = window.__PB_STARTED_ROUNDS__.filter(i => i > correctionFrom).map(i => i + 1);
+  correctionSnapshot = null;
+  correctionFrom = null;
+  if (!changed.length && !kept.length) return;
+  const list = (nums) => nums.length > 1 ? `tours ${nums.slice(0, -1).join(", ")} et ${nums[nums.length - 1]}` : `tour ${nums[0]}`;
+  const parts = [];
+  if (kept.length) parts.push(`${list(kept)} déjà lancé${kept.length > 1 ? "s" : ""}, conservé${kept.length > 1 ? "s" : ""}`);
+  if (changed.length) parts.push(`${list(changed)} mis à jour`);
+  const text = parts.join(" ; ");
+  showToast(`Correction prise en compte : ${text}.`, 5000);
 }
 
 /** Message affiché quand un lien importé a dû être ramené dans les limites. */
@@ -420,6 +476,7 @@ function loadState(rawState, report = {}) {
   updateSessionFormatHint();
   window.__PB_SEED_PINNED__ = !!state.sp;
   window.__PB_BENCH_VERSION__ = state.bv === 2 ? 2 : 1;
+  window.__PB_STARTED_ROUNDS__ = state.st || [];
   // Planning enregistré (clé "pl", absente des sessions plus anciennes) : rejoué tel
   // quel. Le planning éventuellement affiché (autre session, ouverte avant de
   // charger celle-ci depuis l'historique) est oublié : sinon generateSession

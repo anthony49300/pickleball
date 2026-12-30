@@ -78,6 +78,7 @@ document.addEventListener("input", (e) => {
  */
 function refreshTournamentNav(tournament) {
   const hasTournament = !!tournament?.pools?.length;
+  renderBracketStaleWarnings(hasTournament ? tournament : null);
   if (elTournamentPlayEmpty) elTournamentPlayEmpty.hidden = hasTournament;
   if (elTournamentPlayView) elTournamentPlayView.hidden = !hasTournament;
 
