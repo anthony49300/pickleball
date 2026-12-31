@@ -59,7 +59,8 @@ function archiveCurrentSession() {
  */
 function renderHistory(history = getHistory()) {
   if (!elHistoryList) return;
-  if (btnClearHistory) btnClearHistory.disabled = !history.length;
+  // Rien à vider : bouton masqué plutôt que grisé.
+  if (btnClearHistory) btnClearHistory.hidden = !history.length;
   if (!history.length) {
     elHistoryList.innerHTML = `<p class="subtle">Aucune session enregistrée pour l'instant. Une session avec au moins un score y est rangée automatiquement quand vous en démarrez une autre.</p>`;
     return;

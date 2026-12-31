@@ -297,7 +297,7 @@ function currentSessionFormat() {
 const SESSION_FORMAT_HINTS = {
   equilibre: "Partenaires et adversaires répartis pour que chacun joue avec et contre un maximum de joueurs.",
   montante: "Terrain 1 = le plus haut. À chaque tour, les gagnants montent d'un terrain et les perdants descendent ; les équipes sont reformées sur chaque terrain.",
-  mexicano: "Avant chaque tour, les joueurs sont classés par points marqués et regroupés par 4 : le 1er et le 4e contre le 2e et le 3e."
+  mexicano: "Avant chaque tour, les joueurs sont classés par points marqués en moyenne par match et regroupés par 4 : le 1er et le 4e contre le 2e et le 3e."
 };
 
 function updateSessionFormatHint() {

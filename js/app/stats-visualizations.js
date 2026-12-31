@@ -228,13 +228,18 @@ function countAlternations(results) {
   return count;
 }
 
+// Badges fondés sur une moyenne par match : pas avant 3 matchs joués (sur un
+// ou deux matchs, un seul gros score suffisait à les décrocher).
+const BADGE_MIN_MATCHES = 3;
+
 function renderBadges(sorted, pairWins) {
   const badges = [];
+  const enoughMatches = (p) => p.m >= BADGE_MIN_MATCHES;
 
   // Moyennes par match plutôt que des totaux bruts : sinon, un joueur ayant
   // simplement joué plus de matchs (rotation du banc) rafle ces badges même
   // avec une production par match inférieure à celle d'un joueur moins présent.
-  const bestAttacker = [...sorted].filter(p => p.m > 0).sort((a, b) => (b.pf / b.m) - (a.pf / a.m))[0];
+  const bestAttacker = [...sorted].filter(enoughMatches).sort((a, b) => (b.pf / b.m) - (a.pf / a.m))[0];
   if (bestAttacker) {
     badges.push({
       icon: "💥",
@@ -244,7 +249,7 @@ function renderBadges(sorted, pairWins) {
     });
   }
 
-  const bestDefender = [...sorted].filter(p => p.m > 0).sort((a, b) => (a.pa / a.m) - (b.pa / b.m))[0];
+  const bestDefender = [...sorted].filter(enoughMatches).sort((a, b) => (a.pa / a.m) - (b.pa / b.m))[0];
   if (bestDefender) {
     badges.push({
       icon: "🛡️",
@@ -267,7 +272,7 @@ function renderBadges(sorted, pairWins) {
     });
   }
 
-  const bestDiff = [...sorted].filter(p => p.m > 0).sort((a, b) => b.avgDiff - a.avgDiff)[0];
+  const bestDiff = [...sorted].filter(enoughMatches).sort((a, b) => b.avgDiff - a.avgDiff)[0];
   if (bestDiff && bestDiff.avgDiff > 0) {
     badges.push({
       icon: "🚀",

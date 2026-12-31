@@ -180,10 +180,10 @@ Des **badges** sont décernés automatiquement selon les scores saisis (chacun n
 
 | Badge | Récompense |
 |---|---|
-| Canonnière | Le plus de points marqués en moyenne par match |
-| Roc Défensif | Le moins de points encaissés en moyenne par match |
+| Canonnière | Le plus de points marqués en moyenne par match (3 matchs joués minimum) |
+| Roc Défensif | Le moins de points encaissés en moyenne par match (3 matchs joués minimum) |
 | Incollable en Duo | La paire de coéquipiers avec le plus de victoires ensemble (3 au minimum) |
-| Maître du Différentiel | Le meilleur écart moyen par match |
+| Maître du Différentiel | Le meilleur écart moyen par match (3 matchs joués minimum) |
 | Sang-Froid | Le plus de victoires arrachées à 2 points d'écart ou moins |
 | Poissard | Le plus de défaites serrées (≤ 2 points), malgré un écart global positif |
 | Montagnes Russes | Le résultat (victoire/défaite) qui change le plus souvent d'un match à l'autre |
