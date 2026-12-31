@@ -191,7 +191,8 @@ function renderBracketStaleWarnings(tournament) {
  * "terrain", puis une ligne par équipe avec ses boutons −/+ autour du champ
  * de score. Les attributs data-* des champs sont fournis par l'appelant : ce
  * sont eux que lisent les listeners de saisie (events.js), inchangés.
- * L'état visuel (gagnant, égalité...) est posé par paintScoreCard.
+ * L'état visuel (gagnant, égalité...) est posé par paintScoreCard. Le nom
+ * d'une équipe (.team-pick) ouvre la saisie rapide (js/shared/quick-score.js).
  * @param {Object} o
  * @param {string} o.courtLabel - déjà échappé
  * @param {string} o.nameA
@@ -210,7 +211,9 @@ function buildTournamentMatchCard({ courtLabel, nameA, nameB, scoreA, scoreB, in
     const plus = readonly ? "" : `<button type="button" class="score-step" data-delta="1" tabindex="-1" aria-label="Ajouter un point à ${label}">+</button>`;
     return `
       <div class="team-row">
-        <div class="team-names"><span>${label}</span><span class="win-tag">Gagnant</span></div>
+        <div class="team-names">${readonly
+          ? `<span>${label}</span>`
+          : `<button type="button" class="team-pick" data-team-label="${label}" aria-expanded="false" aria-label="Victoire de ${label} : choisir le score"><span>${label}</span></button>`}<span class="win-tag">Gagnant</span></div>
         <div class="score-ctl${readonly ? " is-readonly" : ""}">
           ${minus}
           <input type="number" class="${inputClass}" min="0" max="99" inputmode="numeric" placeholder="–" ${dataAttrs} data-side="${side}" ${readonly ? "readonly" : ""} value="${scoreInputValue(value)}" aria-label="Score de ${label}" />

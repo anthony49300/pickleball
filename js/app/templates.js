@@ -11,7 +11,8 @@
 /**
  * Carte d'un match : bandeau "terrain", puis une ligne par équipe avec ses
  * boutons −/+ autour du champ de score (.score-input, écouté dans
- * history-and-events.js). L'état visuel (gagnant, égalité...) est posé par
+ * history-and-events.js). Le nom de l'équipe (.team-pick) ouvre la saisie
+ * rapide (js/shared/quick-score.js). L'état visuel (gagnant, égalité...) est posé par
  * refreshMatchCard (form-and-render.js).
  * @param {Array} match - [équipe1, équipe2], chaque équipe étant 1 ou 2 noms
  * @param {number} rIdx - index du tour
@@ -26,7 +27,7 @@ function buildMatchCard(match, rIdx, mIdx, courtLabel, savedScore) {
     const label = escapeHtml(team.join(" et "));
     return `
       <div class="team-row" data-team="${teamNo}">
-        <div class="team-names"><span>${team.map(escapeHtml).join("<br>")}</span><span class="win-tag">Gagnant</span></div>
+        <div class="team-names"><button type="button" class="team-pick" data-team-label="${label}" aria-expanded="false" aria-label="Victoire de ${label} : choisir le score"><span>${team.map(escapeHtml).join("<br>")}</span></button><span class="win-tag">Gagnant</span></div>
         <div class="score-ctl">
           <button type="button" class="score-step" data-delta="-1" tabindex="-1" aria-label="Retirer un point à ${label}">−</button>
           <input type="number" class="score-input" data-round="${round}" data-match="${matchNo}" data-team="${teamNo}" min="0" max="99" inputmode="numeric" placeholder="–" value="${scoreInputValue(savedScore?.[teamNo])}" aria-label="Score de ${label}, tour ${round + 1}" />
