@@ -76,6 +76,7 @@ L'écran **Préparer** contient deux blocs.
 - Chaque joueur apparaît sous forme de pastille, avec des points qui indiquent son niveau (voir plus bas).
 - Pour ajouter des joueurs, tapez un nom puis Entrée (ou **Ajouter**). Vous pouvez aussi coller une liste séparée par des virgules : chaque nom devient une pastille. Les doublons (même nom, majuscules comprises) sont ignorés.
 - **Saisie en texte** affiche la liste brute, un joueur par ligne : pratique pour corriger ou coller une longue liste d'un coup.
+- **Liste copiée depuis WhatsApp** : au collage, les numéros (« 1. », « 2) »), puces, émojis, questions (« Qui vient samedi ? ») et en-têtes de messages copiés (« [12/07 18:30] Léa: moi » devient « Léa ») sont retirés. Le résultat s'affiche dans le champ, et **Annuler** remet le texte collé tel quel. Un nom tapé au clavier n'est jamais modifié (« Jean-Marc », « Léa 2 », « O'Brien »). Même chose pour les joueurs individuels du mode Tournoi.
 
 **Format**
 - **Terrains** : combien de terrains sont disponibles simultanément.
@@ -207,6 +208,8 @@ L'écran **Historique** affiche en premier la **session en cours** (progression,
 - **Charger** une session enregistrée pour reprendre exactement où vous en étiez (scores compris).
 - La **supprimer** individuellement, ou **vider l'historique** d'un coup.
 
+**Archivage automatique** : une session qui a au moins un score complet est rangée toute seule dans l'historique juste avant d'être remplacée (« Nouvelle session », chargement d'une autre session, ouverture d'un lien de partage). Une même session n'apparaît qu'une fois : son entrée est mise à jour et remontée en tête. L'historique garde les 20 sessions les plus récentes. Le mode Tournoi fait de même (nouvelles poules, chargement, lien de partage). En mode démo, rien n'atteint le vrai historique.
+
 ---
 
 ## Partager et exporter
@@ -221,6 +224,16 @@ L'écran **Historique** affiche en premier la **session en cours** (progression,
 ## Sauvegarde automatique et réinitialisation
 
 L'indicateur **Enregistré** en haut de l'écran confirme que la session en cours (joueurs, réglages, scores) est sauvegardée automatiquement sur cet appareil : même en cas de fermeture accidentelle, tout est retrouvé à la réouverture.
+
+**Exporter mes données** *(menu ⋮, sur les deux pages)* crée un fichier de sauvegarde (JSON) avec tout ce que l'app garde sur l'appareil : session et tournoi en cours, historiques, groupes de joueurs, mémoire des semaines passées et préférences d'affichage. Sur téléphone, il s'ouvre dans la feuille de partage (WhatsApp, e-mail, Drive…) ; sinon il est téléchargé. À faire avant de changer de téléphone ou de vider le navigateur.
+
+**Importer une sauvegarde…** relit ce fichier. Il est vérifié (taille, format, contenu nettoyé comme un lien de partage) et un résumé s'affiche avant tout changement :
+- **Fusionner** garde les données de l'appareil et y ajoute celles de la sauvegarde (sessions, tournois et groupes absents ; jamais de doublon). La session ou le tournoi en cours de la sauvegarde, s'il diffère et a des scores, rejoint l'historique.
+- **Remplacer…** remplace tout par la sauvegarde, après une seconde confirmation.
+
+Un fichier refusé, une annulation ou un échec d'enregistrement (stockage plein) ne modifient rien.
+
+Dès le premier enregistrement, l'app demande aussi au navigateur un **stockage persistant** : les données ne sont alors pas effacées automatiquement quand l'appareil manque de place (le navigateur peut refuser ; rien ne change dans ce cas).
 
 **Tout réinitialiser…** *(menu ⋮)* efface la session en cours, la sauvegarde automatique et tout l'historique des sessions enregistrées (une confirmation est demandée, l'action est irréversible). Les **groupes de joueurs réguliers**, eux, sont préservés.
 
@@ -265,7 +278,7 @@ Oui, il suffit de modifier la valeur saisie (− / + ou clavier) : le classement
 Oui : dans **Mode expert**, tirez un nouvel identifiant de session avec le bouton à côté du champ, puis regénérez les matchs.
 
 **Que se passe-t-il si je régénère les matchs après avoir déjà saisi des scores ?**
-L'application conserve les tours déjà notés et ne recalcule que la suite. Si vous changez significativement les réglages (nombre de joueurs, de terrains ou de tours), mieux vaut vérifier que les scores affichés correspondent toujours aux bons matchs, ou enregistrer d'abord la session actuelle dans l'historique avant de régénérer.
+L'application conserve les tours déjà notés et ne recalcule que la suite. Si vous changez significativement les réglages (nombre de joueurs, de terrains ou de tours), mieux vaut vérifier que les scores affichés correspondent toujours aux bons matchs, ou enregistrer d'abord la session actuelle dans l'historique avant de régénérer (« Nouvelle session » l'y range automatiquement dès qu'un score est saisi).
 
 **Mes données sont-elles envoyées quelque part ?**
 Non. Tout (session en cours, historique, groupes de joueurs, apparence choisie) est stocké uniquement sur votre appareil, dans le navigateur. L'application ne charge aucune ressource externe : polices et bibliothèques sont embarquées.

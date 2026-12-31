@@ -13,35 +13,43 @@ function getHistory() {
   }
 }
 
-function saveToHistory() {
-  let history = getHistory();
-  const state = getCurrentState();
-
-  if (!state.s) return;
-
-  const dateStr = new Date().toLocaleDateString("fr-FR", {
-    day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"
-  });
-
-  const existingIndex = history.findIndex(item => item.seed === state.s);
-
-  const newItem = {
-    id: existingIndex !== -1 ? history[existingIndex].id : Date.now(),
-    date: dateStr,
+/**
+ * Range une session dans l'historique : une session déjà présente (même
+ * identifiant, voir isSameRotationSession dans js/shared/archive.js) est mise
+ * à jour et remontée en tête, jamais dupliquée.
+ * @param {Object} state - état Rotation (getCurrentState ou autosave nettoyé)
+ * @param {{auto?: boolean}} [opts] - auto : archivage automatique, seulement
+ *   si la session a au moins un score complet
+ * @returns {boolean} true si la session a été rangée
+ */
+function storeSessionInHistory(state, { auto = false } = {}) {
+  if (!state?.s) return false;
+  if (auto && !rotationStateHasCompleteScore(state)) return false;
+  const entry = {
+    date: historyDateLabel(),
     seed: state.s,
-    playersCount: parsePlayers(state.p).length,
+    playersCount: parsePlayers(state.p || "").length,
     roundsCount: state.r,
-    state: state
+    state
   };
-
-  if (existingIndex !== -1) {
-    history.splice(existingIndex, 1);
-  }
-
-  history.unshift(newItem);
-  history = history.slice(0, 20);
+  const history = upsertHistoryEntry(getHistory(), entry, item => isSameRotationSession(item, state), Date.now());
   appStorage.setItem("pb_history", JSON.stringify(history));
   renderHistory(history);
+  return true;
+}
+
+/** Bouton « Enregistrer dans l'historique ». */
+function saveToHistory() {
+  storeSessionInHistory(getCurrentState());
+}
+
+/**
+ * Archivage automatique de la session affichée, juste avant qu'elle soit
+ * remplacée (nouvelle session, chargement depuis l'historique).
+ * @returns {boolean} true si elle a été rangée
+ */
+function archiveCurrentSession() {
+  return storeSessionInHistory(getCurrentState(), { auto: true });
 }
 
 /**
@@ -53,7 +61,7 @@ function renderHistory(history = getHistory()) {
   if (!elHistoryList) return;
   if (btnClearHistory) btnClearHistory.disabled = !history.length;
   if (!history.length) {
-    elHistoryList.innerHTML = `<p class="subtle">Aucune session enregistrée pour l'instant. Utilisez « Enregistrer dans l'historique » sur la session en cours pour la retrouver ici.</p>`;
+    elHistoryList.innerHTML = `<p class="subtle">Aucune session enregistrée pour l'instant. Une session avec au moins un score y est rangée automatiquement quand vous en démarrez une autre.</p>`;
     return;
   }
 
@@ -80,6 +88,9 @@ if (elHistoryList) {
     let history = getHistory();
 
     if (e.target.classList.contains("load-hist-btn")) {
+      // La session affichée est d'abord rangée (elle peut être celle qu'on
+      // charge : son entrée est alors mise à jour, on relit donc l'historique).
+      if (archiveCurrentSession()) history = getHistory();
       const item = history.find(x => x.id === id);
       if (item) {
         loadState(item.state);
@@ -267,7 +278,7 @@ btnGenerate.addEventListener("click", async () => {
 if (btnNewSession) {
   btnNewSession.addEventListener("click", async () => {
     const confirmed = await confirmModal(
-      "Les matchs et les scores de la session en cours vont être effacés de l'écran. Les joueurs et les réglages sont conservés.\n\nPour la garder, enregistrez-la d'abord dans l'historique.",
+      "Les matchs et les scores de la session en cours vont être effacés de l'écran. Les joueurs et les réglages sont conservés.\n\nSi au moins un score est saisi, la session est d'abord rangée automatiquement dans l'historique.",
       { title: "Démarrer une nouvelle session ?", confirmText: "Nouvelle session", icon: "🔄" }
     );
     if (!confirmed) return;
@@ -275,6 +286,7 @@ if (btnNewSession) {
     // Pour « Annuler » : la session complète, planning compris (voir
     // savedPlanForState), rechargée telle quelle par loadState.
     const previous = JSON.parse(JSON.stringify(getCurrentState()));
+    const archived = archiveCurrentSession();
 
     window.__PB_SCORES__ = Object.create(null);
     window.__PB_PRESENCE__ = Object.create(null);
@@ -293,7 +305,7 @@ if (btnNewSession) {
     autoSaveState();
     renderPairMemoryInfo();
     showScreen("preparer");
-    offerUndo("Nouvelle session prête : générez les matchs", () => {
+    offerUndo(archived ? "Session rangée dans l'historique, nouvelle session prête" : "Nouvelle session prête : générez les matchs", () => {
       loadState(previous);
       autoSaveState();
       renderPairMemoryInfo();

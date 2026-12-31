@@ -41,6 +41,9 @@ window.addEventListener("DOMContentLoaded", () => {
         recipient = null;
       }
       const shared = prepareSharedRotationState(JSON.parse(jsonString), recipient);
+      // La session en cours sur cet appareil est rangée dans l'historique
+      // avant d'être remplacée par celle du lien (voir js/shared/archive.js).
+      archiveSavedSession(recipient);
       loadState(shared.state);
       if (shared.clamped) prependWarning(IMPORT_CLAMPED_MESSAGE);
       // Planning partagé : on garde sa graine (voir le bouton Générer).
@@ -79,6 +82,19 @@ window.addEventListener("DOMContentLoaded", () => {
   // Écran à afficher (voir navigation.js), une fois la session restaurée.
   initNavigation();
 });
+
+/**
+ * Range dans l'historique une session lue depuis l'autosave (avant ouverture
+ * d'un lien de partage), une fois nettoyée comme toute donnée relue.
+ */
+function archiveSavedSession(raw) {
+  if (!raw) return;
+  try {
+    storeSessionInHistory(sanitizeRotationState(raw), { auto: true });
+  } catch {
+    // Autosave illisible : rien à ranger.
+  }
+}
 
 /**
  * Données de la démo : 10 joueurs fictifs avec leurs niveaux, un planning de

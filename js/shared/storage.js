@@ -49,7 +49,34 @@ function clearDemoStorage() {
 // Chaque nouvelle démo repart de zéro.
 if (DEMO_MODE === "start") clearDemoStorage();
 
-let leavingDemo = false;
+// Stockage gelé (sortie de la démo, import d'une sauvegarde juste avant le
+// rechargement de la page) : la sauvegarde automatique de fermeture de page
+// (beforeunload) ne doit plus rien écrire.
+let appStorageFrozen = false;
+
+function freezeAppStorage() {
+  appStorageFrozen = true;
+}
+
+// Stockage persistant : après le premier vrai enregistrement (jamais en
+// démo), on demande au navigateur de ne pas effacer les données de l'app
+// quand l'appareil manque de place. Une seule demande par page ; refus ou
+// API absente (file://, vieux navigateur) sans conséquence.
+let persistRequested = false;
+
+function requestPersistentStorage() {
+  if (persistRequested || DEMO_MODE !== "off") return;
+  persistRequested = true;
+  try {
+    const storage = navigator.storage;
+    if (typeof storage?.persist !== "function") return;
+    Promise.resolve(typeof storage.persisted === "function" ? storage.persisted() : false)
+      .then(already => (already ? true : storage.persist()))
+      .catch(() => {});
+  } catch {
+    // Rien à faire.
+  }
+}
 
 const appStorage = {
   key(name) {
@@ -59,10 +86,9 @@ const appStorage = {
     return localStorage.getItem(this.key(name));
   },
   setItem(name, value) {
-    // En quittant la démo, la sauvegarde automatique de fermeture de page
-    // (beforeunload) ne doit plus rien écrire.
-    if (leavingDemo) return;
+    if (appStorageFrozen) return;
     localStorage.setItem(this.key(name), value);
+    requestPersistentStorage();
   },
   removeItem(name) {
     localStorage.removeItem(this.key(name));
@@ -80,7 +106,7 @@ function demoUrl() {
 
 /** Quitte la démo : ses données sont effacées, les vraies données reviennent. */
 function leaveDemo() {
-  leavingDemo = true;
+  freezeAppStorage();
   clearDemoStorage();
   try {
     sessionStorage.removeItem("pb_demo");
