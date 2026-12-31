@@ -123,6 +123,30 @@ function loadHtml2Canvas() {
 }
 
 let toastTimer = null;
+
+/**
+ * Le message ne doit jamais recouvrir la barre d'action (.cta-bar, collée en
+ * bas de l'écran) : s'il la chevauche, il remonte juste au-dessus. Recalculé
+ * à l'affichage, puis au défilement et au redimensionnement tant qu'il est
+ * visible (la barre collante peut bouger).
+ */
+function placeToast(el) {
+  if (!el || el.hidden) return;
+  el.style.bottom = "";
+  const toast = el.getBoundingClientRect();
+  for (const bar of document.querySelectorAll(".cta-bar")) {
+    if (bar.offsetParent === null) continue;
+    const r = bar.getBoundingClientRect();
+    if (!r.height || r.bottom <= 0 || r.top >= window.innerHeight) continue;
+    const overlaps = toast.top < r.bottom && toast.bottom > r.top && toast.left < r.right && toast.right > r.left;
+    if (overlaps) {
+      el.style.bottom = `${Math.round(window.innerHeight - r.top + 10)}px`;
+      return;
+    }
+  }
+}
+["scroll", "resize"].forEach(evt => window.addEventListener(evt, () => placeToast(document.getElementById("appToast")), { passive: true }));
+
 /**
  * @param {string} message
  * @param {number} [duration] - en ms
@@ -157,6 +181,7 @@ function showToast(message, duration = 2400, action = null) {
   el.hidden = true;
   void el.offsetWidth;
   el.hidden = false;
+  placeToast(el);
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { el.hidden = true; }, duration);
 }

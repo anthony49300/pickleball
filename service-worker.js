@@ -61,7 +61,9 @@ const PRECACHE_URLS = [
   "js/shared/modal.js",
   "js/shared/theme.js",
   "js/shared/ui-controls.js",
+  "js/shared/quick-score.js",
   "js/shared/pwa.js",
+  "js/shared/wake-lock.js",
   "js/shared/shell.js",
 
   "js/app/algorithm.js",

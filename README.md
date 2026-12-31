@@ -159,11 +159,15 @@ L'écran **Jouer** affiche un tour à la fois :
 
 ## Saisie des scores et classement
 
-Pour chaque équipe, utilisez les boutons − / + ou touchez le chiffre pour le taper au clavier (Entrée passe au score suivant). Dès qu'un score est entré :
+**Saisie rapide** : touchez le nom de l'équipe gagnante, puis le score de l'équipe perdante (0 à 9 : le gagnant a 11). Pour une partie serrée, **Prolongation** donne 12–10, puis 13–11 à chaque nouvel appui. Rien n'est enregistré avant le choix du score du perdant ; Échap ferme sans rien changer. Même saisie en mode Tournoi.
+
+Vous pouvez aussi utiliser les boutons − / + de chaque équipe, ou toucher le chiffre pour le taper au clavier (Entrée passe au score suivant). Dès qu'un score est entré :
 
 - La carte du match indique le gagnant. Une égalité, impossible au pickleball, est signalée comme probable erreur de saisie.
 - Le **classement** se met à jour dans l'écran **Classement**. Sur téléphone, chaque joueur a une carte (victoires, défaites, écart) ; touchez-la pour le détail : % de victoires, points marqués et encaissés, moyennes, plus large victoire et série en cours. Sur ordinateur, le tableau complet est affiché.
 - En cas d'égalité, le classement départage dans cet ordre : **1. taux de victoire → 2. écart moyen par match → 3. nombre de victoires.**
+
+**Au bord du terrain** : l'écran **Jouer** reste allumé tant que des scores restent à saisir (session ou tournoi non terminé), si le navigateur le permet. L'app fonctionne en portrait comme en paysage : sur un téléphone en paysage, les barres se resserrent pour laisser une carte de match entière visible ; sur une tablette en paysage, 3 terrains ou plus s'affichent côte à côte.
 
 ---
 

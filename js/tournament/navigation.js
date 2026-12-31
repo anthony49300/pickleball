@@ -87,6 +87,7 @@ function refreshTournamentNav(tournament) {
     if (elCurrentTournamentCard) elCurrentTournamentCard.hidden = true;
     if (elPoolsDoneCallout) elPoolsDoneCallout.hidden = true;
     if (elTournamentRankingSummary) elTournamentRankingSummary.textContent = "";
+    setWakeLockContext({ unfinished: false });
     return;
   }
 
@@ -113,6 +114,8 @@ function refreshTournamentNav(tournament) {
 
   const finalDone = !!tournament.finalPhase?.finalRanking;
   const consolationDone = !!tournament.consolationPhase?.finalRanking;
+  // Écran maintenu allumé sur Jouer jusqu'au classement final (voir wake-lock.js).
+  setWakeLockContext({ unfinished: !(finalDone && (consolationDone || !tournament.consolationPhase)) });
   if (elTournamentRankingSummary) {
     elTournamentRankingSummary.textContent = finalDone && (consolationDone || !tournament.consolationPhase)
       ? "Tournoi terminé"

@@ -265,6 +265,7 @@
             <button type="button" role="tab" class="stage-tab" data-stage="finale" aria-selected="false">Phase finale<span class="stage-count" data-stage-count="finale" hidden></span></button>
             <button type="button" role="tab" class="stage-tab" data-stage="classement" aria-selected="false" title="Matchs de classement des équipes non qualifiées">Consolante<span class="stage-count" data-stage-count="classement" hidden></span></button>
           </div>
+          <p class="hint quick-hint">Astuce : touchez le nom du gagnant pour saisir le score en deux gestes.</p>
 
           <!-- PROCHAINS MATCHS : tous les matchs sans score, toutes phases confondues -->
           <details class="block next-block" id="nextMatchesSection" hidden>
@@ -438,7 +439,9 @@
   <script src="js/shared/modal.js"></script>
   <script src="js/shared/theme.js"></script>
   <script src="js/shared/ui-controls.js"></script>
+  <script src="js/shared/quick-score.js"></script>
   <script src="js/shared/pwa.js"></script>
+  <script src="js/shared/wake-lock.js"></script>
   <script src="js/shared/shell.js"></script>
 
   <!-- Mode Tournoi : scripts classiques (pas type="module"), chargés dans l'ordre. -->

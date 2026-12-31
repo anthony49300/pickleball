@@ -38,6 +38,8 @@ function showScreen(name, { scroll = true } = {}) {
     window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}#${name}`);
   }
   if (changed && scroll) window.scrollTo(0, 0);
+  // Écran maintenu allumé sur Jouer (voir wake-lock.js).
+  setWakeLockContext({ onPlayScreen: name === "jouer" });
 }
 
 /** Écran demandé par l'URL (#jouer...), ou null s'il n'y en a pas de valide. */

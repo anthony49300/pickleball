@@ -30,7 +30,7 @@ if ("serviceWorker" in navigator && /^https?:$/.test(window.location.protocol) &
       // Retour au premier plan (app restée ouverte longtemps, onglet en
       // arrière-plan) : on vérifie s'il y a une nouvelle version.
       document.addEventListener("visibilitychange", () => {
-        if (document.visibilityState === "visible" && navigator.onLine) {
+        if (registration && document.visibilityState === "visible" && navigator.onLine) {
           registration.update().catch(() => {});
         }
       });
