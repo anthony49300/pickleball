@@ -174,7 +174,7 @@
 
                 <div class="field">
                   <label class="eyebrow" for="individualPlayers">Ou depuis une liste de joueurs</label>
-                  <textarea id="individualPlayers" rows="4" placeholder="Alice&#10;Bob&#10;Chloé&#10;David"></textarea>
+                  <textarea id="individualPlayers" data-clean-paste rows="4" placeholder="Alice&#10;Bob&#10;Chloé&#10;David"></textarea>
                   <span class="hint">Un joueur par ligne, ou séparés par des virgules. Si des niveaux sont renseignés ci-dessous, le plus fort est associé au plus faible pour équilibrer les équipes.</span>
                 </div>
                 <div id="individualPlayerLevelsList" class="level-rows"></div>
@@ -453,6 +453,7 @@
   <script src="js/shared/ui-controls.js"></script>
   <script src="js/shared/quick-score.js"></script>
   <script src="js/shared/backup.js"></script>
+  <script src="js/shared/paste-clean.js"></script>
   <script src="js/shared/pwa.js"></script>
   <script src="js/shared/wake-lock.js"></script>
   <script src="js/shared/shell.js"></script>

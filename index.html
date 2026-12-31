@@ -158,10 +158,10 @@
 
             <div id="playerChips" class="chips"></div>
             <div class="add-row" id="addPlayerRow">
-              <input id="addPlayerInput" type="text" placeholder="Ajouter un joueur, puis Entrée" autocomplete="off" autocapitalize="words" enterkeyhint="done" aria-label="Nom du joueur à ajouter" />
+              <input id="addPlayerInput" data-clean-paste type="text" placeholder="Ajouter un joueur, puis Entrée" autocomplete="off" autocapitalize="words" enterkeyhint="done" aria-label="Nom du joueur à ajouter" />
               <button type="button" id="addPlayerBtn" class="secondary">Ajouter</button>
             </div>
-            <textarea id="players" rows="8" placeholder="Un joueur par ligne, ou séparés par des virgules" aria-label="Liste des joueurs" hidden></textarea>
+            <textarea id="players" data-clean-paste rows="8" placeholder="Un joueur par ligne, ou séparés par des virgules" aria-label="Liste des joueurs" hidden></textarea>
             <p class="hint" id="playersHint">Touchez un joueur pour régler son niveau, son arrivée ou son départ. Vous pouvez aussi coller une liste séparée par des virgules.</p>
 
             <details class="fold" id="playerGroupsDetails">
@@ -504,6 +504,7 @@
   <script src="js/shared/ui-controls.js"></script>
   <script src="js/shared/quick-score.js"></script>
   <script src="js/shared/backup.js"></script>
+  <script src="js/shared/paste-clean.js"></script>
   <script src="js/shared/pwa.js"></script>
   <script src="js/shared/wake-lock.js"></script>
   <script src="js/shared/shell.js"></script>

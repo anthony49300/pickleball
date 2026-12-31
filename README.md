@@ -76,6 +76,7 @@ L'écran **Préparer** contient deux blocs.
 - Chaque joueur apparaît sous forme de pastille, avec des points qui indiquent son niveau (voir plus bas).
 - Pour ajouter des joueurs, tapez un nom puis Entrée (ou **Ajouter**). Vous pouvez aussi coller une liste séparée par des virgules : chaque nom devient une pastille. Les doublons (même nom, majuscules comprises) sont ignorés.
 - **Saisie en texte** affiche la liste brute, un joueur par ligne : pratique pour corriger ou coller une longue liste d'un coup.
+- **Liste copiée depuis WhatsApp** : au collage, les numéros (« 1. », « 2) »), puces, émojis, questions (« Qui vient samedi ? ») et en-têtes de messages copiés (« [12/07 18:30] Léa: moi » devient « Léa ») sont retirés. Le résultat s'affiche dans le champ, et **Annuler** remet le texte collé tel quel. Un nom tapé au clavier n'est jamais modifié (« Jean-Marc », « Léa 2 », « O'Brien »). Même chose pour les joueurs individuels du mode Tournoi.
 
 **Format**
 - **Terrains** : combien de terrains sont disponibles simultanément.

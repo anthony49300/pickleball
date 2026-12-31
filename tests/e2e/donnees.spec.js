@@ -249,3 +249,61 @@ test.describe("stockage persistant", () => {
     expectNoProblems(problems);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Liste collée depuis WhatsApp (js/shared/paste-clean.js)
+// ---------------------------------------------------------------------------
+
+/** Colle `text` dans le champ, comme Ctrl+V (événement paste avec presse-papiers). */
+function paste(locator, text) {
+  return locator.evaluate((el, t) => {
+    el.focus();
+    const data = new DataTransfer();
+    data.setData("text/plain", t);
+    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+  }, text);
+}
+
+const WHATSAPP_LIST = "Qui vient samedi ?\n1. Jean-Marc\n2) Léa 2 👍\n- O'Brien ✅\n3 - Paul 🎾";
+
+test.describe("liste collée", () => {
+  test("Rotation : liste WhatsApp nettoyée au collage, « Annuler » remet le texte brut", async ({ page }) => {
+    await page.goto("index.html");
+    const input = page.locator("#addPlayerInput");
+    await paste(input, WHATSAPP_LIST);
+    await expect(input).toHaveValue("Jean-Marc, Léa 2, O'Brien, Paul");
+    await expect(page.locator("#appToast")).toContainText("Liste nettoyée : 4 noms");
+    await input.press("Enter");
+    await expect(page.locator("#playerChips .chip")).toHaveCount(4);
+    await expect(page.locator('#playerChips .chip[data-player="Léa 2"]')).toBeVisible();
+
+    // Annuler : le texte collé revient tel quel (lignes séparées par des virgules).
+    await paste(input, "1. Zoé 👍\n2. Yann");
+    await expect(input).toHaveValue("Zoé, Yann");
+    await page.locator("#appToast .toast-action").click();
+    await expect(input).toHaveValue("1. Zoé 👍, 2. Yann");
+    expectNoProblems(problems);
+  });
+
+  test("Rotation : un nom tapé au clavier n'est jamais modifié", async ({ page }) => {
+    await page.goto("index.html");
+    const input = page.locator("#addPlayerInput");
+    for (const name of ["Jean-Marc", "Léa 2", "O'Brien", "1. Max"]) {
+      await input.pressSequentially(name);
+      await input.press("Enter");
+    }
+    for (const name of ["Jean-Marc", "Léa 2", "O'Brien", "1. Max"]) {
+      await expect(page.locator(`#playerChips .chip[data-player="${name}"]`)).toBeVisible();
+    }
+    expectNoProblems(problems);
+  });
+
+  test("Tournoi : joueurs individuels collés depuis des messages WhatsApp", async ({ page }) => {
+    await page.goto("tournoi.html");
+    const area = page.locator("#individualPlayers");
+    await area.scrollIntoViewIfNeeded().catch(() => {});
+    await paste(area, "[12/07/2026 18:30] Jean-Marc: Qui vient samedi ?\n[12/07/2026 18:31] Léa: moi 👍\n12/07/2026 18:32 - Paul: présent");
+    await expect(area).toHaveValue("Jean-Marc\nLéa\nPaul");
+    expectNoProblems(problems);
+  });
+});

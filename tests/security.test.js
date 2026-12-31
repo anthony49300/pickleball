@@ -28,6 +28,7 @@ function load(rel) {
 load("js/shared/sanitize.js");
 load("js/shared/archive.js");
 load("js/shared/backup.js");
+load("js/shared/paste-clean.js");
 load("js/app/algorithm.js");
 load("js/app/templates.js");
 load("js/tournament/engine.js");
@@ -40,7 +41,8 @@ const {
   scheduleRotations, writeMatchScore, computePlayerStats, escapeHtml,
   estimateScheduleCost, prepareSharedRotationState,
   rotationStateHasCompleteScore, tournamentStateHasCompleteScore, isSameRotationSession, upsertHistoryEntry,
-  sanitizePreferences, readBackupData, buildBackup, parseBackup, planImport, writeImportPlan, describeBackup
+  sanitizePreferences, readBackupData, buildBackup, parseBackup, planImport, writeImportPlan, describeBackup,
+  cleanPastedNames
 } = global;
 // Classe déclarée par backup.js (une classe n'est pas une propriété de global).
 const BackupError = vm.runInThisContext("BackupError");
@@ -379,6 +381,47 @@ test("sauvegarde : un import qui échoue en cours d'écriture ne change rien", (
   assert.throws(() => writeImportPlan(planImport(readBackupData(failing.get), {}, parsed, "replace", 1), failing, prefs), /Quota/);
   assert.deepStrictEqual(failing.map, before);
   assert.strictEqual(prefs.get("pb_theme"), "dark");
+});
+
+// ---------------------------------------------------------------------------
+// Listes collées depuis WhatsApp (js/shared/paste-clean.js)
+// ---------------------------------------------------------------------------
+
+test("liste collée : numéros, puces, émojis et question retirés", () => {
+  const text = [
+    "Qui vient samedi ?",
+    "1. Jean-Marc",
+    "2) Léa 2 👍",
+    "- O'Brien ✅",
+    "• Zoé",
+    "3 - Paul 🎾🎾",
+    "4️⃣ Max",
+    "✅ Sam 👍🏽",
+    "Ana 👨‍👩‍👧",
+    "",
+    "Liste du samedi :"
+  ].join("\n");
+  const r = cleanPastedNames(text);
+  assert.deepStrictEqual(r.names, ["Jean-Marc", "Léa 2", "O'Brien", "Zoé", "Paul", "Max", "Sam", "Ana"]);
+  assert.strictEqual(r.changed, true);
+});
+
+test("liste collée : messages copiés « [date heure] Nom: message », on garde le nom", () => {
+  const text = [
+    "[12/07/2026 18:30] Jean-Marc: Qui vient samedi ?",
+    "[12/07/2026, 18:31:05] Léa 2: moi 👍",
+    "12/07/2026 18:32 - O'Brien: présent",
+    "[7/12/26 6:33 PM] Zoé: +1"
+  ].join("\r\n");
+  assert.deepStrictEqual(cleanPastedNames(text).names, ["Jean-Marc", "Léa 2", "O'Brien", "Zoé"]);
+});
+
+test("liste collée : des noms déjà propres ne sont jamais modifiés", () => {
+  for (const text of ["Jean-Marc\nLéa 2\nO'Brien", "Jean-Marc, Léa 2, O'Brien", "Marie-Ève", "Léa 2", "Anne (prof)", "D'Artagnan"]) {
+    const r = cleanPastedNames(text);
+    assert.strictEqual(r.changed, false, text);
+    assert.deepStrictEqual(r.names, text.split(/[\n,]/).map(s => s.trim()), text);
+  }
 });
 
 test("tours lancés (st) : index 0-49 entiers, sans doublon, triés ; autre chose écarté", () => {
