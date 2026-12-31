@@ -180,10 +180,10 @@ Des **badges** sont décernés automatiquement selon les scores saisis (chacun n
 
 | Badge | Récompense |
 |---|---|
-| Canonnière | Le plus de points marqués en moyenne par match |
-| Roc Défensif | Le moins de points encaissés en moyenne par match |
+| Canonnière | Le plus de points marqués en moyenne par match (3 matchs joués minimum) |
+| Roc Défensif | Le moins de points encaissés en moyenne par match (3 matchs joués minimum) |
 | Incollable en Duo | La paire de coéquipiers avec le plus de victoires ensemble (3 au minimum) |
-| Maître du Différentiel | Le meilleur écart moyen par match |
+| Maître du Différentiel | Le meilleur écart moyen par match (3 matchs joués minimum) |
 | Sang-Froid | Le plus de victoires arrachées à 2 points d'écart ou moins |
 | Poissard | Le plus de défaites serrées (≤ 2 points), malgré un écart global positif |
 | Montagnes Russes | Le résultat (victoire/défaite) qui change le plus souvent d'un match à l'autre |
@@ -291,7 +291,7 @@ Chaque fichier est servi depuis le cache de l'appareil, et une version plus réc
 ## Sécurité
 
 - **Liens de partage validés** : un lien `?d=…` (comme une sauvegarde ou un historique relu sur l'appareil) n'est jamais utilisé tel quel. `js/shared/sanitize.js` en garde une copie propre : scores entiers de 0 à 99, identifiants au format attendu, textes tronqués, réglages ramenés aux limites des champs (10 terrains, 50 tours, 60 joueurs ; 64 équipes, 16 poules, 8 qualifiés, 16 terrains), clés inconnues retirées. Un lien hors limites s'ouvre avec un avertissement ; un lien illisible ou démesuré est refusé.
-- **Plannings trop lourds** : un lien de partage n'apporte jamais ses réglages du mode expert (ceux de l'appareil sont conservés). Si le planning d'un lien ou d'une sauvegarde est estimé à plus de 2 secondes de calcul, il n'est pas généré automatiquement : un avertissement propose « Générer quand même ». Le bouton **Générer les matchs** demande lui aussi confirmation au-delà de ce seuil.
+- **Plannings trop lourds** : un lien de partage n'apporte jamais ses réglages du mode expert (ceux de l'appareil sont conservés). Si le planning d'un lien ou d'une sauvegarde est estimé à plus de 2 secondes de calcul, il n'est pas généré automatiquement : un avertissement propose « Générer quand même ». Le bouton **Générer les matchs** demande lui aussi confirmation au-delà de ce seuil. Le calcul se fait en arrière-plan (Web Worker) : la page reste utilisable, une barre de progression s'affiche et **Annuler** laisse le planning précédent intact. Ouverte en `file://` ou sur un navigateur sans Web Worker, l'application calcule directement dans la page, avec le même résultat.
 - **Affichage** : tout texte venant de l'état (noms, terrains, identifiants) est échappé avant d'être inséré dans la page.
 - **Content-Security-Policy** : `index.html` et `tournoi.html` n'autorisent que les scripts du site, plus le petit script anti-flash de `<head>`, identifié par son empreinte SHA-256. **Si ce script en ligne change, son empreinte doit être mise à jour dans la balise CSP des deux pages** : `npm test` (`tests/security.test.js`) échoue tant qu'elle ne correspond pas, et affiche la nouvelle valeur à recopier.
 

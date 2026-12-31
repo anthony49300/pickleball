@@ -511,6 +511,73 @@ test("mexicano : le classement suit l'ordre des groupes ; les autres formats gar
 });
 
 // ---------------------------------------------------------------------------
+// Calcul dans un Web Worker (js/app/schedule-worker.js) : sortie identique
+// ---------------------------------------------------------------------------
+
+/**
+ * Exécute le vrai fichier du worker dans un contexte isolé qui imite un
+ * worker (self, importScripts, postMessage), avec la copie structurée entre
+ * la page et le worker (structuredClone) dans les deux sens.
+ */
+function runInFakeWorker(args) {
+  const workerDir = path.join(__dirname, "..", "js", "app");
+  const messages = [];
+  const sandbox = {
+    postMessage: (msg) => messages.push(structuredClone(msg)),
+    importScripts: (...files) => files.forEach(f => vm.runInContext(fs.readFileSync(path.join(workerDir, f), "utf8"), sandbox, { filename: f }))
+  };
+  sandbox.self = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync(path.join(workerDir, "schedule-worker.js"), "utf8"), sandbox, { filename: "schedule-worker.js" });
+  sandbox.self.onmessage({ data: structuredClone({ id: 1, args }) });
+  return messages;
+}
+
+/** Sérialisation comparable (Map -> paires triées), quel que soit le realm. */
+function canonical(value) {
+  return JSON.stringify(value, (k, v) => (v instanceof Map || Object.prototype.toString.call(v) === "[object Map]"
+    ? [...v.entries()].sort(([a], [b]) => String(a).localeCompare(String(b)))
+    : v));
+}
+
+test("worker : planning identique au calcul dans la page (présences, niveaux, mémoire, tours figés)", () => {
+  const players = ["Alice", "Bruno", "Chloé", "David", "Emma", "Farid", "Gaëlle", "Hugo", "Inès", "Jules", "Karim", "__proto__"];
+  const nullProto = (o) => Object.assign(Object.create(null), o);
+  const presence = nullProto({ Karim: { start: 3, end: 8 }, __proto__: { start: 1, end: 5 } });
+  Object.defineProperty(presence, "__proto__", { value: { start: 1, end: 5 }, enumerable: true, configurable: true, writable: true });
+  const levels = nullProto({ Alice: 5, Bruno: 1 });
+  Object.defineProperty(levels, "__proto__", { value: 4, enumerable: true, configurable: true, writable: true });
+  const options = { wT: 5, wO: 2, wP: 1, wBalance: 3, beamWidth: 60, partnerK: 10, squareRepeats: true, avoidB2B: true, benchVersion: 2 };
+  const prior = buildPriorCounts([{ t: { "Alice|Bruno": 2 }, o: { "Chloé|David": 1 } }]);
+  const first = scheduleRotations(players, 3, 4, "graine", options, presence, [], levels, prior);
+  const frozen = first.rounds.slice(0, 2).map((matches, i) => ({ matches, benched: first.benches[i] }));
+  for (const frozenRounds of [[], frozen]) {
+    const args = [players, 3, 10, "graine", options, presence, frozenRounds, levels, prior];
+    const direct = scheduleRotations(...args);
+    const messages = runInFakeWorker(args);
+    const done = messages.find(m => m.type === "done");
+    assert.ok(done, `pas de résultat : ${JSON.stringify(messages.filter(m => m.type === "error"))}`);
+    assert.strictEqual(canonical(done.result), canonical(direct));
+    assert.deepStrictEqual(messages.filter(m => m.type === "progress").map(m => m.done), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  }
+});
+
+test("worker : erreur renvoyée comme message (moins de 4 joueurs)", () => {
+  const messages = runInFakeWorker([["A", "B", "C"], 1, 2, "x", {}, {}, [], {}, null]);
+  assert.deepStrictEqual(messages.map(m => m.type), ["error"]);
+  assert.match(messages[0].message, /4 joueurs/);
+});
+
+test("progression : sans effet sur le planning", () => {
+  const players = ["A", "B", "C", "D", "E", "F", "G", "H", "I"];
+  const calls = [];
+  const options = { wT: 5, wO: 2, wP: 1, wBalance: 3, beamWidth: 40, partnerK: 10, squareRepeats: true, avoidB2B: true };
+  const withProgress = scheduleRotations(players, 2, 6, "s", options, {}, [], {}, null, (d, t) => calls.push(`${d}/${t}`));
+  assert.strictEqual(canonical(withProgress), canonical(scheduleRotations(players, 2, 6, "s", options, {})));
+  assert.deepStrictEqual(calls, ["1/6", "2/6", "3/6", "4/6", "5/6", "6/6"]);
+});
+
+// ---------------------------------------------------------------------------
 
 console.log(`\n${passed} test(s) réussi(s), ${failed} échoué(s).`);
 process.exitCode = failed > 0 ? 1 : 0;

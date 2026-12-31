@@ -157,15 +157,77 @@ function renderPairMemoryInfo() {
  * Fonction centrale de génération du planning.
  * @param {boolean} preserveScores - Si true, conserve les scores déjà saisis lors de l'actualisation.
  */
+/**
+ * Génère le planning de la session à partir du formulaire, en trois temps :
+ * préparation (lecture et vérification du formulaire), calcul, puis
+ * application (affichage, sauvegarde). Version immédiate, dans la page :
+ * chargement d'une session, rejoué d'un planning enregistré... Le bouton
+ * Générer passe par generateSessionInBackground (calcul dans un worker).
+ * @param {boolean} [preserveScores] - false : nouvelle session, scores effacés
+ */
 function generateSession(preserveScores = true) {
+  const job = prepareGeneration(preserveScores);
+  if (!job) return;
+  try {
+    applyGeneration(job, computeGeneration(job));
+  } catch (e) {
+    showGenerationError(e);
+  }
+}
+
+/**
+ * Même chose, calcul du format équilibré dans un worker (voir
+ * schedule-runner.js) : la page reste utilisable, une barre de progression
+ * s'affiche pour un long calcul et « Annuler » l'arrête sans rien changer.
+ * @returns {Promise<"done"|"cancelled"|"error">}
+ */
+async function generateSessionInBackground(preserveScores = true) {
+  const job = prepareGeneration(preserveScores);
+  if (!job) return "error";
+  if (job.dynamic) {
+    // Montante-descendante et mexicano : calcul rapide, dans la page.
+    try {
+      applyGeneration(job, computeGeneration(job));
+      return "done";
+    } catch (e) {
+      showGenerationError(e);
+      return "error";
+    }
+  }
+  const progress = openScheduleProgress();
+  const run = runScheduleRotations(scheduleRotationsArgs(job), { onProgress: progress.update });
+  progress.onCancel(run.cancel);
+  try {
+    applyGeneration(job, await run.promise);
+    return "done";
+  } catch (e) {
+    if (e instanceof ScheduleCancelled) {
+      btnCopy.disabled = !window.__PB_LAST_RESULT__;
+      return "cancelled";
+    }
+    showGenerationError(e);
+    return "error";
+  } finally {
+    progress.close();
+  }
+}
+
+function showGenerationError(e) {
+  if (elError) {
+    elError.hidden = false;
+    elError.textContent = e?.message ?? String(e);
+  }
+}
+
+/**
+ * Lit et vérifie le formulaire (avertissements affichés au passage) et
+ * rassemble tout ce qu'il faut pour calculer le planning. Ne modifie pas la
+ * session en cours : un calcul annulé la laisse intacte.
+ * @returns {Object|null} null si le formulaire est invalide (message affiché)
+ */
+function prepareGeneration(preserveScores) {
   clearMessages();
   btnCopy.disabled = true;
-
-  if (!preserveScores) {
-    window.__PB_SCORES__ = Object.create(null);
-    window.__PB_HIDDEN_ROUNDS__ = [];
-    if (elRankingSection) elRankingSection.hidden = true;
-  }
 
   try {
     // Bornes revérifiées ici (en plus de sanitizeRotationState) : le
@@ -246,7 +308,6 @@ function generateSession(preserveScores = true) {
     const format = currentSessionFormat();
     // Formats montante-descendante et mexicano : seuls les tours commencés
     // (notés ou lancés) sont figés, les suivants dépendent des scores.
-    if (!preserveScores) window.__PB_STARTED_ROUNDS__ = [];
     const started = window.__PB_STARTED_ROUNDS__;
     let frozenRounds = [];
     if (preserveScores && window.__PB_LAST_RESULT__) {
@@ -267,26 +328,50 @@ function generateSession(preserveScores = true) {
       ? buildPriorCounts(getPreviousSessionsMemory())
       : null;
 
-    const result = isDynamicFormat(format)
-      ? scheduleDynamicFormat(format, players, numCourts, numRounds, seedText, options, window.__PB_PRESENCE__, frozenRounds, window.__PB_LEVELS__, window.__PB_SCORES__)
-      : scheduleRotations(players, numCourts, numRounds, seedText, options, window.__PB_PRESENCE__, frozenRounds, window.__PB_LEVELS__, priorCounts);
-    window.__PB_LAST_RESULT__ = result;
-    // Réglages de cette génération : les formats dynamiques recalculent les
-    // tours suivants à chaque score (voir recomputeDynamicSchedule).
-    window.__PB_SCHEDULE_INPUTS__ = { format, players, numCourts, numRounds, seedText, options };
-    // Le planning vit désormais dans __PB_LAST_RESULT__ (voir savedPlanForState).
-    window.__PB_SAVED_PLAN__ = null;
-
-    render(result, players, numCourts, numRounds);
-
-    autoSaveState();
-
+    return {
+      preserveScores, format, players, numCourts, numRounds, seedText, options, frozenRounds, priorCounts,
+      dynamic: isDynamicFormat(format)
+    };
   } catch (e) {
-    if (elError) {
-      elError.hidden = false;
-      elError.textContent = e?.message ?? String(e);
-    }
+    showGenerationError(e);
+    return null;
   }
+}
+
+/** Arguments de scheduleRotations pour une préparation (voir prepareGeneration). */
+function scheduleRotationsArgs(job) {
+  return [job.players, job.numCourts, job.numRounds, job.seedText, job.options, window.__PB_PRESENCE__, job.frozenRounds, window.__PB_LEVELS__, job.priorCounts];
+}
+
+/** Calcul du planning dans la page. */
+function computeGeneration(job) {
+  if (job.dynamic) {
+    // Nouvelle session : ses scores seront effacés, le calcul part de zéro.
+    const scores = job.preserveScores ? window.__PB_SCORES__ : Object.create(null);
+    return scheduleDynamicFormat(job.format, job.players, job.numCourts, job.numRounds, job.seedText, job.options, window.__PB_PRESENCE__, job.frozenRounds, window.__PB_LEVELS__, scores);
+  }
+  return scheduleRotations(...scheduleRotationsArgs(job));
+}
+
+/** Installe le planning calculé : session, affichage, sauvegarde. */
+function applyGeneration(job, result) {
+  const { preserveScores, format, players, numCourts, numRounds, seedText, options } = job;
+  if (!preserveScores) {
+    window.__PB_SCORES__ = Object.create(null);
+    window.__PB_HIDDEN_ROUNDS__ = [];
+    window.__PB_STARTED_ROUNDS__ = [];
+    if (elRankingSection) elRankingSection.hidden = true;
+  }
+  window.__PB_LAST_RESULT__ = result;
+  // Réglages de cette génération : les formats dynamiques recalculent les
+  // tours suivants à chaque score (voir recomputeDynamicSchedule).
+  window.__PB_SCHEDULE_INPUTS__ = { format, players, numCourts, numRounds, seedText, options };
+  // Le planning vit désormais dans __PB_LAST_RESULT__ (voir savedPlanForState).
+  window.__PB_SAVED_PLAN__ = null;
+
+  render(result, players, numCourts, numRounds);
+
+  autoSaveState();
 }
 
 /** Format de session choisi (voir scheduleDynamicFormat, algorithm.js). */
@@ -297,7 +382,7 @@ function currentSessionFormat() {
 const SESSION_FORMAT_HINTS = {
   equilibre: "Partenaires et adversaires répartis pour que chacun joue avec et contre un maximum de joueurs.",
   montante: "Terrain 1 = le plus haut. À chaque tour, les gagnants montent d'un terrain et les perdants descendent ; les équipes sont reformées sur chaque terrain.",
-  mexicano: "Avant chaque tour, les joueurs sont classés par points marqués et regroupés par 4 : le 1er et le 4e contre le 2e et le 3e."
+  mexicano: "Avant chaque tour, les joueurs sont classés par points marqués en moyenne par match et regroupés par 4 : le 1er et le 4e contre le 2e et le 3e."
 };
 
 function updateSessionFormatHint() {
@@ -436,9 +521,11 @@ function showHeavyScheduleWarning(costMs) {
   btn.type = "button";
   btn.className = "secondary";
   btn.textContent = "Générer quand même";
-  btn.addEventListener("click", () => {
-    generateSession(true);
-    if (window.__PB_LAST_RESULT__ && (!elError || elError.hidden)) showScreen("jouer");
+  btn.addEventListener("click", async () => {
+    btn.disabled = true;
+    const outcome = await generateSessionInBackground(true);
+    btn.disabled = false;
+    if (outcome === "done" && window.__PB_LAST_RESULT__ && (!elError || elError.hidden)) showScreen("jouer");
   });
   elWarning.append(btn);
   elWarning.hidden = false;

@@ -70,6 +70,8 @@ const PRECACHE_URLS = [
   "js/shared/shell.js",
 
   "js/app/algorithm.js",
+  "js/app/schedule-runner.js",
+  "js/app/schedule-worker.js",
   "js/app/templates.js",
   "js/app/dom-elements.js",
   "js/app/form-and-render.js",

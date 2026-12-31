@@ -245,7 +245,8 @@ function archiveCurrentTournament() {
 function renderTournamentHistory(history = getTournamentHistory()) {
   if (!elTournamentHistoryList) return;
   const btnClear = document.getElementById("clearTournamentHistoryBtn");
-  if (btnClear) btnClear.disabled = !history.length;
+  // Rien à vider : bouton masqué plutôt que grisé.
+  if (btnClear) btnClear.hidden = !history.length;
   if (!history.length) {
     elTournamentHistoryList.innerHTML = `<p class="subtle">Aucun tournoi enregistré pour l'instant. Un tournoi avec au moins un score y est rangé automatiquement quand vous en démarrez un autre.</p>`;
     return;

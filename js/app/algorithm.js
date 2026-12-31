@@ -793,8 +793,11 @@ function beamSearchRound(
  *   beaucoup joué ensemble récemment est moins choisi), mais ne sont pas
  *   comptées dans les statistiques renvoyées (diagnostics de la session).
  *   Absent ou vide : planning rigoureusement identique à avant.
+ * @param {(done: number, total: number) => void} [onProgress] - appelé après
+ *   chaque tour calculé (barre de progression, voir schedule-worker.js) ;
+ *   sans effet sur le planning.
  */
-function scheduleRotations(players, numCourts, numRounds, seedText, options, presenceMap, frozenRounds = [], levelsMap = {}, priorCounts = null) {
+function scheduleRotations(players, numCourts, numRounds, seedText, options, presenceMap, frozenRounds = [], levelsMap = {}, priorCounts = null, onProgress = null) {
   const rng = makeRng(seedText);
   players = players.map(p => p.trim()).filter(Boolean);
   if (players.length < 4) throw new Error("Il faut au moins 4 joueurs.");
@@ -882,6 +885,7 @@ function scheduleRotations(players, numCourts, numRounds, seedText, options, pre
 
       rounds.push(frozen.matches);
       benches.push(frozen.benched);
+      if (onProgress) onProgress(r + 1, numRounds);
       continue;
     }
 
@@ -1025,6 +1029,7 @@ function scheduleRotations(players, numCourts, numRounds, seedText, options, pre
 
     lastBenched = new Set(benched);
     rounds.push(matches);
+    if (onProgress) onProgress(r + 1, numRounds);
   }
 
   return {

@@ -59,7 +59,8 @@ function archiveCurrentSession() {
  */
 function renderHistory(history = getHistory()) {
   if (!elHistoryList) return;
-  if (btnClearHistory) btnClearHistory.disabled = !history.length;
+  // Rien à vider : bouton masqué plutôt que grisé.
+  if (btnClearHistory) btnClearHistory.hidden = !history.length;
   if (!history.length) {
     elHistoryList.innerHTML = `<p class="subtle">Aucune session enregistrée pour l'instant. Une session avec au moins un score y est rangée automatiquement quand vous en démarrez une autre.</p>`;
     return;
@@ -239,12 +240,20 @@ btnGenerate.addEventListener("click", async () => {
   const cost = estimateFormScheduleCost(frozen);
   if (cost > SCHEDULE_COST_BUDGET_MS) {
     const confirmed = await confirmModal(
-      `Avec ces réglages, le calcul du planning peut bloquer l'application pendant ${formatScheduleCost(cost)} sur un ordinateur, et plus longtemps sur un téléphone.\n\nRéduire le nombre de tours ou de terrains (ou la précision du mode expert) accélère le calcul.`,
+      `Avec ces réglages, le calcul du planning peut prendre ${formatScheduleCost(cost)} sur un ordinateur, et plus longtemps sur un téléphone. Une barre de progression permet de l'annuler.\n\nRéduire le nombre de tours ou de terrains (ou la précision du mode expert) accélère le calcul.`,
       { title: "Planning long à calculer", confirmText: "Générer quand même", icon: "⏳" }
     );
     if (!confirmed) return;
   }
 
+  // Pour « Annuler » pendant le calcul : la session reste exactement comme avant.
+  const before = {
+    seed: elSeed.value,
+    sid: window.__PB_SESSION_ID__,
+    bv: window.__PB_BENCH_VERSION__,
+    plan: window.__PB_SAVED_PLAN__,
+    started: window.__PB_STARTED_ROUNDS__
+  };
   if (!hasScores) {
     // Nouvelle session (aucun score encore saisi) : nouvelle graine, sauf si
     // l'utilisateur en a fixé une, pour ne pas reproduire à l'identique le
@@ -258,9 +267,20 @@ btnGenerate.addEventListener("click", async () => {
     window.__PB_SAVED_PLAN__ = null;
     window.__PB_STARTED_ROUNDS__ = [];
   }
-  generateSession(hasScores);
+  btnGenerate.disabled = true;
+  const outcome = await generateSessionInBackground(hasScores);
+  btnGenerate.disabled = false;
+  if (outcome === "cancelled") {
+    elSeed.value = before.seed;
+    window.__PB_SESSION_ID__ = before.sid;
+    window.__PB_BENCH_VERSION__ = before.bv;
+    window.__PB_SAVED_PLAN__ = before.plan;
+    window.__PB_STARTED_ROUNDS__ = before.started;
+    showToast("Calcul annulé : rien n'a changé");
+    return;
+  }
   // Planning prêt (pas d'erreur affichée) : on passe directement à l'écran Jouer.
-  if (window.__PB_LAST_RESULT__ && (!elError || elError.hidden)) {
+  if (outcome === "done" && window.__PB_LAST_RESULT__ && (!elError || elError.hidden)) {
     showScreen("jouer");
     // Un avertissement (doublons ignorés, terrains en trop...) s'affiche sur
     // l'écran Préparer, qu'on vient de quitter : on le reprend dans le toast.
