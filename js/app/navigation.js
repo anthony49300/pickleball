@@ -119,6 +119,7 @@ function refreshPlayView() {
 
   if (!hasSession) {
     if (elPlayTabBadge) elPlayTabBadge.hidden = true;
+    setWakeLockContext({ unfinished: false });
     return;
   }
 
@@ -128,6 +129,8 @@ function refreshPlayView() {
   const activeIdx = updateSessionStepper(rounds, r);
   const complete = isRoundComplete(rounds, r);
   const allComplete = rounds.every((_, i) => isRoundComplete(rounds, i));
+  // Écran maintenu allumé sur Jouer tant que des scores restent à saisir.
+  setWakeLockContext({ unfinished: !allComplete });
 
   elRoundNum.innerHTML = `Tour ${r + 1}<span> / ${total}</span>`;
   refreshRoundStartBar(result, r);

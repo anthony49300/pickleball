@@ -3,7 +3,7 @@
 // en paysage. Chaque test crée son propre contexte à la taille voulue : il
 // ne tourne donc que dans le projet « ordinateur » (inutile de le doubler).
 const { test, expect } = require("@playwright/test");
-const { watchPage, expectNoProblems, addPlayers, step, generate, expectNoHorizontalScroll } = require("./helpers");
+const { watchPage, expectNoProblems, goTo, addPlayers, step, generate, scoreRound, expectNoHorizontalScroll } = require("./helpers");
 
 const PLAYERS = ["Alice", "Bruno", "Chloé", "David", "Emma", "Farid", "Gaëlle", "Hugo", "Inès", "Jules", "Karim", "Léa"];
 
@@ -108,3 +108,108 @@ for (const [name, viewport] of Object.entries(VIEWPORTS)) {
     await context.close();
   });
 }
+
+// ---------------------------------------------------------------------------
+// Écran maintenu allumé (Wake Lock) sur Jouer tant que ce n'est pas fini
+// ---------------------------------------------------------------------------
+
+/**
+ * Remplace navigator.wakeLock par une imitation qui compte les verrous
+ * actifs. Comme un vrai navigateur, elle libère le verrou quand la page passe
+ * en arrière-plan. `refuse` : chaque demande échoue (refus, batterie faible...).
+ */
+function fakeWakeLock(refuse = false) {
+  return ({ refuse }) => {
+    const log = { requests: 0, active: 0 };
+    window.__wakeLog = log;
+    let hidden = false;
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => (hidden ? "hidden" : "visible") });
+    window.__setHidden = (h) => { hidden = h; document.dispatchEvent(new Event("visibilitychange")); };
+    const live = new Set();
+    const makeSentinel = () => {
+      const target = new EventTarget();
+      let released = false;
+      target.released = false;
+      target.release = async () => {
+        if (released) return;
+        released = true; target.released = true; live.delete(target); log.active--;
+        target.dispatchEvent(new Event("release"));
+      };
+      return target;
+    };
+    document.addEventListener("visibilitychange", () => { if (hidden) [...live].forEach(s => s.release()); });
+    Object.defineProperty(navigator, "wakeLock", {
+      configurable: true,
+      value: {
+        request: async (type) => {
+          log.requests++;
+          if (refuse || type !== "screen" || hidden) throw new DOMException("refusé", "NotAllowedError");
+          const s = makeSentinel(); live.add(s); log.active++;
+          return s;
+        }
+      }
+    });
+  };
+}
+
+async function wakePage(browser, url, refuse = false) {
+  const context = await browser.newContext({ viewport: VIEWPORTS["téléphone portrait"], hasTouch: true, isMobile: true, locale: "fr-FR", serviceWorkers: "block" });
+  const page = await context.newPage();
+  const problems = watchPage(page);
+  await page.addInitScript(fakeWakeLock(), { refuse });
+  await page.goto(url);
+  return { context, page, problems };
+}
+const wake = (page) => page.evaluate(() => ({ ...window.__wakeLog }));
+
+test("Rotation : écran maintenu allumé sur Jouer tant que la session n'est pas finie", async ({ browser }) => {
+  const { context, page, problems } = await wakePage(browser, "index.html");
+  await addPlayers(page, PLAYERS.slice(0, 4));
+  await step(page, "rounds", -1, 8); // 10 → 2 tours
+  expect((await wake(page)).active).toBe(0); // écran Préparer : rien
+  await generate(page);
+  await expect.poll(async () => (await wake(page)).active).toBe(1);
+
+  // Autre écran : libéré ; retour sur Jouer : repris.
+  await goTo(page, "classement");
+  await expect.poll(async () => (await wake(page)).active).toBe(0);
+  await goTo(page, "jouer");
+  await expect.poll(async () => (await wake(page)).active).toBe(1);
+
+  // Arrière-plan : le navigateur libère le verrou ; au retour, il est redemandé.
+  await page.evaluate(() => window.__setHidden(true));
+  await expect.poll(async () => (await wake(page)).active).toBe(0);
+  await page.evaluate(() => window.__setHidden(false));
+  await expect.poll(async () => (await wake(page)).active).toBe(1);
+
+  // Tous les scores saisis : session finie, écran libéré.
+  await scoreRound(page, 0);
+  await scoreRound(page, 1);
+  await expect.poll(async () => (await wake(page)).active).toBe(0);
+  expectNoProblems(problems);
+  await context.close();
+});
+
+test("Tournoi : écran maintenu allumé sur Jouer pendant le tournoi", async ({ browser }) => {
+  const { context, page, problems } = await wakePage(browser, "tournoi.html");
+  await page.locator("#addTeamInput").fill("A & B; C & D; E & F; G & H");
+  await page.locator("#addTeamInput").press("Enter");
+  await page.locator("#generatePools").click();
+  await expect(page.locator('[data-screen="jouer"]')).toBeVisible();
+  await expect.poll(async () => (await wake(page)).active).toBe(1);
+  await goTo(page, "preparer");
+  await expect.poll(async () => (await wake(page)).active).toBe(0);
+  expectNoProblems(problems);
+  await context.close();
+});
+
+test("Wake Lock refusé par le navigateur : aucune erreur, l'app continue", async ({ browser }) => {
+  const { context, page, problems } = await wakePage(browser, "index.html", true);
+  await addPlayers(page, PLAYERS.slice(0, 4));
+  await generate(page);
+  await expect.poll(async () => (await wake(page)).requests).toBeGreaterThan(0);
+  expect((await wake(page)).active).toBe(0);
+  await scoreRound(page, 0);
+  expectNoProblems(problems);
+  await context.close();
+});

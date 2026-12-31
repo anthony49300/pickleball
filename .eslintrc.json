@@ -295,6 +295,7 @@
     "segmentLabel": "readonly",
     "segmentPairs": "readonly",
     "setTeamForfeited": "readonly",
+    "setWakeLockContext": "readonly",
     "sfc32": "readonly",
     "showHeavyScheduleWarning": "readonly",
     "showRound": "readonly",
