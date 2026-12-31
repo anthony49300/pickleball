@@ -210,3 +210,42 @@ test.describe("sauvegarde et restauration", () => {
     expectNoProblems(problems);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Stockage persistant (navigator.storage.persist) après le premier vrai enregistrement
+// ---------------------------------------------------------------------------
+
+test.describe("stockage persistant", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      window.__persistCalls = 0;
+      const storage = navigator.storage || {};
+      Object.defineProperty(navigator, "storage", {
+        configurable: true,
+        value: Object.assign(Object.create(Object.getPrototypeOf(storage)), {
+          estimate: storage.estimate?.bind(storage),
+          persisted: async () => false,
+          persist: async () => { window.__persistCalls++; return true; }
+        })
+      });
+    });
+  });
+  const calls = (page) => page.evaluate(() => window.__persistCalls);
+
+  test("demandé une seule fois, au premier enregistrement, jamais en démo", async ({ page }) => {
+    await page.goto("index.html");
+    expect(await calls(page)).toBe(0); // simple ouverture : rien d'enregistré
+    await addPlayers(page, PLAYERS.slice(0, 4));
+    await expect.poll(() => calls(page)).toBe(1);
+    await generate(page);
+    await scoreRound(page, 0);
+    expect(await calls(page)).toBe(1);
+
+    // La démo enregistre sa session fictive dès l'ouverture : pas de demande.
+    await page.goto("index.html?demo=1");
+    await expect(page.locator(".demo-banner")).toBeVisible();
+    expect(await page.evaluate(() => localStorage.getItem("pb_demo:pb_autosave"))).not.toBeNull();
+    expect(await calls(page)).toBe(0);
+    expectNoProblems(problems);
+  });
+});

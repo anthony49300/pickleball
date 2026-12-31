@@ -58,6 +58,26 @@ function freezeAppStorage() {
   appStorageFrozen = true;
 }
 
+// Stockage persistant : après le premier vrai enregistrement (jamais en
+// démo), on demande au navigateur de ne pas effacer les données de l'app
+// quand l'appareil manque de place. Une seule demande par page ; refus ou
+// API absente (file://, vieux navigateur) sans conséquence.
+let persistRequested = false;
+
+function requestPersistentStorage() {
+  if (persistRequested || DEMO_MODE !== "off") return;
+  persistRequested = true;
+  try {
+    const storage = navigator.storage;
+    if (typeof storage?.persist !== "function") return;
+    Promise.resolve(typeof storage.persisted === "function" ? storage.persisted() : false)
+      .then(already => (already ? true : storage.persist()))
+      .catch(() => {});
+  } catch {
+    // Rien à faire.
+  }
+}
+
 const appStorage = {
   key(name) {
     return DEMO_MODE === "off" ? name : DEMO_STORAGE_PREFIX + name;
@@ -68,6 +88,7 @@ const appStorage = {
   setItem(name, value) {
     if (appStorageFrozen) return;
     localStorage.setItem(this.key(name), value);
+    requestPersistentStorage();
   },
   removeItem(name) {
     localStorage.removeItem(this.key(name));

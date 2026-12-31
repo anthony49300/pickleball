@@ -232,6 +232,8 @@ L'indicateur **Enregistré** en haut de l'écran confirme que la session en cour
 
 Un fichier refusé, une annulation ou un échec d'enregistrement (stockage plein) ne modifient rien.
 
+Dès le premier enregistrement, l'app demande aussi au navigateur un **stockage persistant** : les données ne sont alors pas effacées automatiquement quand l'appareil manque de place (le navigateur peut refuser ; rien ne change dans ce cas).
+
 **Tout réinitialiser…** *(menu ⋮)* efface la session en cours, la sauvegarde automatique et tout l'historique des sessions enregistrées (une confirmation est demandée, l'action est irréversible). Les **groupes de joueurs réguliers**, eux, sont préservés.
 
 En mode Tournoi, le même **Tout réinitialiser…** *(menu ⋮)* efface le tournoi en cours, sa sauvegarde automatique et l'historique des tournois ; les groupes de joueurs réguliers sont là aussi conservés.
