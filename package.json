@@ -1,6 +1,6 @@
 {
   "name": "jf-pickleball",
-  "version": "2.0.2",
+  "version": "2.1.0",
   "private": true,
   "description": "JF Pickleball - Générateur de rotations de matchs de pickleball",
   "scripts": {
