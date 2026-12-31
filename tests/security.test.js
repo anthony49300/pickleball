@@ -27,6 +27,7 @@ function load(rel) {
 // redéclarés par le second).
 load("js/shared/sanitize.js");
 load("js/shared/archive.js");
+load("js/shared/backup.js");
 load("js/app/algorithm.js");
 load("js/app/templates.js");
 load("js/tournament/engine.js");
@@ -38,8 +39,11 @@ const {
   buildMatchCard, buildTournamentMatchCard, wrapHideableMatch, renderBracketTreeLeaf,
   scheduleRotations, writeMatchScore, computePlayerStats, escapeHtml,
   estimateScheduleCost, prepareSharedRotationState,
-  rotationStateHasCompleteScore, tournamentStateHasCompleteScore, isSameRotationSession, upsertHistoryEntry
+  rotationStateHasCompleteScore, tournamentStateHasCompleteScore, isSameRotationSession, upsertHistoryEntry,
+  sanitizePreferences, readBackupData, buildBackup, parseBackup, planImport, writeImportPlan, describeBackup
 } = global;
+// Classe déclarée par backup.js (une classe n'est pas une propriété de global).
+const BackupError = vm.runInThisContext("BackupError");
 
 const fixture = (name) => JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", name), "utf8"));
 // Copie JSON « normale » (sans objets sans prototype) pour comparer en profondeur.
@@ -267,6 +271,114 @@ test("archivage : une session par identifiant, jamais de doublon, 20 entrées au
   assert.strictEqual(many.length, 20);
   assert.strictEqual(new Set(many.map(it => it.id)).size, 20);
   assert.strictEqual(many[0].state.sid, "s24");
+});
+
+// ---------------------------------------------------------------------------
+// Sauvegarde et restauration (js/shared/backup.js)
+// ---------------------------------------------------------------------------
+
+/** Stockage en mémoire (clé -> texte) ; `failOnWrite` : n° de l'écriture qui échoue. */
+function memoryStore(initial = {}, failOnWrite = 0) {
+  const map = new Map(Object.entries(initial));
+  let writes = 0;
+  const maybeFail = () => { if (failOnWrite && ++writes === failOnWrite) throw new Error("QuotaExceededError"); };
+  return {
+    map,
+    get: (k) => (map.has(k) ? map.get(k) : null),
+    set: (k, v) => { maybeFail(); map.set(k, String(v)); },
+    remove: (k) => { maybeFail(); map.delete(k); }
+  };
+}
+
+function deviceWithData() {
+  const history = fixture("rotation-history.json");
+  return memoryStore({
+    pb_autosave: JSON.stringify(fixture("rotation-state.json")),
+    pb_history: JSON.stringify(history),
+    pb_player_groups: JSON.stringify([{ id: 1, name: "Mardi", players: ["Alice", "Bruno"], levels: { Alice: 4 } }]),
+    pb_pair_memory: JSON.stringify([{ sid: "s-1", at: 1000, t: { "Alice|Bruno": 1 }, o: {} }]),
+    pb_tournament_autosave: JSON.stringify(fixture("tournament-state.json")),
+    pb_tournament_history: JSON.stringify([{ id: 7, tournamentId: 70, date: "1 mai", teamsCount: 8, numPools: 2, state: fixture("tournament-state.json") }])
+  });
+}
+
+test("préférences : seules les valeurs connues sont gardées", () => {
+  assert.deepStrictEqual(plain(sanitizePreferences({ theme: "violet", skin: "score", extra: PAYLOAD })), { skin: "score" });
+  assert.deepStrictEqual(plain(sanitizePreferences({ theme: "light" })), { theme: "light" });
+  assert.deepStrictEqual(plain(sanitizePreferences(PAYLOAD)), {});
+});
+
+test("sauvegarde : aller-retour export puis import (remplacer) identique", () => {
+  const device = deviceWithData();
+  const backup = buildBackup(device.get, { theme: "light", skin: "plein-air" }, { version: "2.1.0", now: new Date("2026-07-12T10:00:00Z") });
+  assert.strictEqual(backup.app, "jf-pickleball");
+  assert.strictEqual(backup.format, 1);
+  const parsed = parseBackup(JSON.stringify(backup));
+  assert.strictEqual(parsed.ignored, 0);
+  const target = memoryStore({ pb_autosave: "{\"p\":\"Autre\"}", pb_history: "[]" });
+  const prefs = memoryStore({ pb_theme: "dark" });
+  writeImportPlan(planImport(readBackupData(target.get), {}, parsed, "replace", 1), target, prefs);
+  assert.deepStrictEqual(plain(readBackupData(target.get)), plain(readBackupData(device.get)));
+  assert.strictEqual(prefs.get("pb_theme"), "light");
+  assert.strictEqual(prefs.get("pb_skin"), "plein-air");
+  assert.ok(describeBackup(parsed).some(line => line.startsWith("Historique des sessions")));
+});
+
+test("sauvegarde : fichiers refusés (pas JSON, autre app, version future, trop gros, partie illisible)", () => {
+  const ok = { app: "jf-pickleball", format: 1, data: {} };
+  const rejects = (text, re) => assert.throws(() => parseBackup(text), err => err instanceof BackupError && re.test(err.message));
+  rejects("pas du json", /pas une sauvegarde/);
+  rejects(JSON.stringify({ ...ok, app: "autre" }), /pas une sauvegarde/);
+  rejects(JSON.stringify({ ...ok, format: 2 }), /version plus récente/);
+  rejects(" ".repeat(5 * 1024 * 1024 + 1), /trop volumineux/);
+  rejects(JSON.stringify({ ...ok, data: { rotation: "texte" } }), /session en cours illisible/);
+  rejects(JSON.stringify({ ...ok, data: { tournament: [1] } }), /tournoi en cours illisible/);
+  // Contenu hostile : nettoyé comme un lien de partage.
+  const parsed = parseBackup(JSON.stringify({ ...ok, data: { rotation: { p: "A\nB", sc: { "0-0": { 1: PAYLOAD, 2: 3 } }, evil: PAYLOAD }, rotationHistory: [PAYLOAD, { state: 3 }] }, preferences: { skin: PAYLOAD } }));
+  assert.strictEqual(parsed.data.rotation.sc["0-0"]["1"], null);
+  assert.strictEqual(parsed.data.rotation.evil, undefined);
+  assert.strictEqual(parsed.data.rotationHistory.length, 0);
+  assert.strictEqual(parsed.ignored, 2);
+  assert.deepStrictEqual(plain(parsed.preferences), {});
+});
+
+test("sauvegarde : fusionner garde l'appareil et ajoute le reste, sans doublon", () => {
+  const scored = (sid, p) => ({ p, c: 1, r: 2, s: `g-${sid}`, sid, sc: { "0-0": { 1: 11, 2: 4 } } });
+  const entry = (id, sid) => ({ id, date: "x", seed: `g-${sid}`, playersCount: 4, roundsCount: 2, state: scored(sid, "A\nB\nC\nD") });
+  const local = memoryStore({
+    pb_autosave: JSON.stringify(scored("local", "Alice\nBruno\nChloé\nDavid")),
+    pb_history: JSON.stringify([entry(10, "a")]),
+    pb_player_groups: JSON.stringify([{ id: 1, name: "Mardi", players: ["Alice"] }])
+  });
+  const incoming = parseBackup(JSON.stringify({
+    app: "jf-pickleball", format: 1,
+    data: {
+      rotation: scored("distant", "Emma\nFarid\nGaëlle\nHugo"),
+      rotationHistory: [entry(20, "b"), entry(5, "a")],
+      groups: [{ id: 1, name: "mardi ", players: ["Zoé"] }, { id: 2, name: "Jeudi", players: ["Yann"] }]
+    },
+    preferences: { theme: "light", skin: "score" }
+  }));
+  const prefs = memoryStore({ pb_skin: "nuit" });
+  const plan = planImport(readBackupData(local.get), { skin: "nuit" }, incoming, "merge", 99);
+  writeImportPlan(plan, local, prefs);
+  const after = readBackupData(local.get);
+  assert.ok(after.rotation.p.includes("Alice"), "session en cours de l'appareil gardée");
+  assert.deepStrictEqual(after.rotationHistory.map(it => it.state.sid), ["distant", "b", "a"], "pas de doublon, session importée rangée (la plus récente)");
+  assert.deepStrictEqual(after.groups.map(g => g.name), ["Mardi", "Jeudi"], "groupe de même nom gardé tel quel");
+  assert.strictEqual(prefs.get("pb_skin"), "nuit", "préférence de l'appareil gardée");
+  assert.strictEqual(prefs.get("pb_theme"), "light", "préférence absente reprise");
+});
+
+test("sauvegarde : un import qui échoue en cours d'écriture ne change rien", () => {
+  const device = deviceWithData();
+  const before = new Map(device.map);
+  const failing = memoryStore(Object.fromEntries(before), 3);
+  const prefs = memoryStore({ pb_theme: "dark" });
+  const parsed = parseBackup(JSON.stringify({ app: "jf-pickleball", format: 1, data: { rotation: { p: "Zoé\nYann" } }, preferences: { theme: "light" } }));
+  assert.throws(() => writeImportPlan(planImport(readBackupData(failing.get), {}, parsed, "replace", 1), failing, prefs), /Quota/);
+  assert.deepStrictEqual(failing.map, before);
+  assert.strictEqual(prefs.get("pb_theme"), "dark");
 });
 
 test("tours lancés (st) : index 0-49 entiers, sans doublon, triés ; autre chose écarté", () => {

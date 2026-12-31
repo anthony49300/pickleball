@@ -213,3 +213,17 @@ test("Wake Lock refusé par le navigateur : aucune erreur, l'app continue", asyn
   expectNoProblems(problems);
   await context.close();
 });
+
+test("téléphone paysage : toutes les entrées du menu ⋮ restent atteignables", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: VIEWPORTS["téléphone paysage"], hasTouch: true, isMobile: true, locale: "fr-FR", serviceWorkers: "block" });
+  const page = await context.newPage();
+  const problems = watchPage(page);
+  await page.goto("index.html");
+  await page.locator("#moreMenuBtn").click();
+  const last = page.locator("#resetAllBtn");
+  await last.scrollIntoViewIfNeeded();
+  const box = await last.boundingBox();
+  expect(box.y + box.height).toBeLessThanOrEqual(VIEWPORTS["téléphone paysage"].height);
+  expectNoProblems(problems);
+  await context.close();
+});

@@ -224,6 +224,14 @@ L'écran **Historique** affiche en premier la **session en cours** (progression,
 
 L'indicateur **Enregistré** en haut de l'écran confirme que la session en cours (joueurs, réglages, scores) est sauvegardée automatiquement sur cet appareil : même en cas de fermeture accidentelle, tout est retrouvé à la réouverture.
 
+**Exporter mes données** *(menu ⋮, sur les deux pages)* crée un fichier de sauvegarde (JSON) avec tout ce que l'app garde sur l'appareil : session et tournoi en cours, historiques, groupes de joueurs, mémoire des semaines passées et préférences d'affichage. Sur téléphone, il s'ouvre dans la feuille de partage (WhatsApp, e-mail, Drive…) ; sinon il est téléchargé. À faire avant de changer de téléphone ou de vider le navigateur.
+
+**Importer une sauvegarde…** relit ce fichier. Il est vérifié (taille, format, contenu nettoyé comme un lien de partage) et un résumé s'affiche avant tout changement :
+- **Fusionner** garde les données de l'appareil et y ajoute celles de la sauvegarde (sessions, tournois et groupes absents ; jamais de doublon). La session ou le tournoi en cours de la sauvegarde, s'il diffère et a des scores, rejoint l'historique.
+- **Remplacer…** remplace tout par la sauvegarde, après une seconde confirmation.
+
+Un fichier refusé, une annulation ou un échec d'enregistrement (stockage plein) ne modifient rien.
+
 **Tout réinitialiser…** *(menu ⋮)* efface la session en cours, la sauvegarde automatique et tout l'historique des sessions enregistrées (une confirmation est demandée, l'action est irréversible). Les **groupes de joueurs réguliers**, eux, sont préservés.
 
 En mode Tournoi, le même **Tout réinitialiser…** *(menu ⋮)* efface le tournoi en cours, sa sauvegarde automatique et l'historique des tournois ; les groupes de joueurs réguliers sont là aussi conservés.

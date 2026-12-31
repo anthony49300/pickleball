@@ -493,6 +493,22 @@ function sanitizePairMemory(raw) {
     .map(e => ({ sid: e.sid, at: e.at, t: cleanCounts(e.t), o: cleanCounts(e.o) }));
 }
 
+/**
+ * Préférences d'affichage d'une sauvegarde (voir js/shared/backup.js) :
+ * thème clair/sombre et identité visuelle (voir js/shared/theme.js). Toute
+ * autre valeur est écartée.
+ * @returns {{theme?: string, skin?: string}}
+ */
+const PREFERENCE_THEMES = ["light", "dark"];
+const PREFERENCE_SKINS = ["nuit", "plein-air", "score"];
+function sanitizePreferences(raw) {
+  const out = {};
+  if (!isPlainObject(raw)) return out;
+  if (PREFERENCE_THEMES.includes(raw.theme)) out.theme = raw.theme;
+  if (PREFERENCE_SKINS.includes(raw.skin)) out.skin = raw.skin;
+  return out;
+}
+
 // -----------------------------------------------------------------------------
 // MODE TOURNOI
 // -----------------------------------------------------------------------------

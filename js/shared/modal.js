@@ -25,6 +25,7 @@ const btnModalCancel = document.getElementById("modalCancelBtn");
 const btnModalDownload = document.getElementById("modalDownloadBtn");
 const btnModalShare = document.getElementById("modalShareBtn");
 const btnModalConfirm = document.getElementById("modalConfirmBtn");
+const btnModalAlt = document.getElementById("modalAltBtn");
 const btnAbout = document.getElementById("aboutBtn");
 
 let modalResolve = null;
@@ -97,7 +98,7 @@ function canShareFiles() {
  * `true` si l'utilisateur a cliqué sur le bouton de confirmation, `false` sinon
  * (annulation, clic en dehors, Échap).
  */
-function openModal({ icon = "⚠️", iconHtml = null, title, message, confirmText = "Confirmer", cancelText = "Annuler", danger = false, showCancel = true, copyText = null, imageSrc = null, downloadFilename = null, shareText = null }) {
+function openModal({ icon = "⚠️", iconHtml = null, title, message, confirmText = "Confirmer", cancelText = "Annuler", danger = false, showCancel = true, copyText = null, imageSrc = null, downloadFilename = null, shareText = null, altText = null }) {
   modalLastFocusedEl = document.activeElement;
 
   // iconHtml (SVG...) prend le pas sur icon (emoji texte, utilisé partout
@@ -150,6 +151,10 @@ function openModal({ icon = "⚠️", iconHtml = null, title, message, confirmTe
   btnModalConfirm.className = danger ? "danger" : "";
   btnModalCancel.hidden = !showCancel;
   btnModalCancel.textContent = cancelText;
+  if (btnModalAlt) {
+    btnModalAlt.hidden = altText == null;
+    btnModalAlt.textContent = altText ?? "";
+  }
 
   elModalOverlay.hidden = false;
   document.addEventListener("keydown", onModalKeydown);
@@ -166,6 +171,7 @@ function openModal({ icon = "⚠️", iconHtml = null, title, message, confirmTe
 
 btnModalConfirm.addEventListener("click", () => closeModal(true));
 btnModalCancel.addEventListener("click", () => closeModal(false));
+btnModalAlt?.addEventListener("click", () => closeModal("alt"));
 elModalOverlay.addEventListener("click", (e) => {
   if (e.target === elModalOverlay) closeModal(false);
 });
@@ -250,6 +256,25 @@ function confirmModal(message, opts = {}) {
     danger: opts.danger ?? true,
     showCancel: true
   });
+}
+
+/**
+ * Question à 3 issues : bouton principal (`confirmText`), autre choix
+ * (`altText`) ou annulation.
+ * @returns {Promise<"confirm"|"alt"|null>}
+ */
+async function choiceModal(message, opts = {}) {
+  const result = await openModal({
+    icon: opts.icon ?? "❓",
+    title: opts.title ?? "Que faire ?",
+    message,
+    confirmText: opts.confirmText ?? "Confirmer",
+    altText: opts.altText ?? "Autre choix",
+    cancelText: opts.cancelText ?? "Annuler",
+    danger: false,
+    showCancel: true
+  });
+  return result === true ? "confirm" : result === "alt" ? "alt" : null;
 }
 
 /** Remplace alert() : information à acquitter, un seul bouton "OK". */

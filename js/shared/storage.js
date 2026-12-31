@@ -49,7 +49,14 @@ function clearDemoStorage() {
 // Chaque nouvelle démo repart de zéro.
 if (DEMO_MODE === "start") clearDemoStorage();
 
-let leavingDemo = false;
+// Stockage gelé (sortie de la démo, import d'une sauvegarde juste avant le
+// rechargement de la page) : la sauvegarde automatique de fermeture de page
+// (beforeunload) ne doit plus rien écrire.
+let appStorageFrozen = false;
+
+function freezeAppStorage() {
+  appStorageFrozen = true;
+}
 
 const appStorage = {
   key(name) {
@@ -59,9 +66,7 @@ const appStorage = {
     return localStorage.getItem(this.key(name));
   },
   setItem(name, value) {
-    // En quittant la démo, la sauvegarde automatique de fermeture de page
-    // (beforeunload) ne doit plus rien écrire.
-    if (leavingDemo) return;
+    if (appStorageFrozen) return;
     localStorage.setItem(this.key(name), value);
   },
   removeItem(name) {
@@ -80,7 +85,7 @@ function demoUrl() {
 
 /** Quitte la démo : ses données sont effacées, les vraies données reviennent. */
 function leaveDemo() {
-  leavingDemo = true;
+  freezeAppStorage();
   clearDemoStorage();
   try {
     sessionStorage.removeItem("pb_demo");
