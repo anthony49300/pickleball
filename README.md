@@ -207,6 +207,8 @@ L'écran **Historique** affiche en premier la **session en cours** (progression,
 - **Charger** une session enregistrée pour reprendre exactement où vous en étiez (scores compris).
 - La **supprimer** individuellement, ou **vider l'historique** d'un coup.
 
+**Archivage automatique** : une session qui a au moins un score complet est rangée toute seule dans l'historique juste avant d'être remplacée (« Nouvelle session », chargement d'une autre session, ouverture d'un lien de partage). Une même session n'apparaît qu'une fois : son entrée est mise à jour et remontée en tête. L'historique garde les 20 sessions les plus récentes. Le mode Tournoi fait de même (nouvelles poules, chargement, lien de partage). En mode démo, rien n'atteint le vrai historique.
+
 ---
 
 ## Partager et exporter
@@ -265,7 +267,7 @@ Oui, il suffit de modifier la valeur saisie (− / + ou clavier) : le classement
 Oui : dans **Mode expert**, tirez un nouvel identifiant de session avec le bouton à côté du champ, puis regénérez les matchs.
 
 **Que se passe-t-il si je régénère les matchs après avoir déjà saisi des scores ?**
-L'application conserve les tours déjà notés et ne recalcule que la suite. Si vous changez significativement les réglages (nombre de joueurs, de terrains ou de tours), mieux vaut vérifier que les scores affichés correspondent toujours aux bons matchs, ou enregistrer d'abord la session actuelle dans l'historique avant de régénérer.
+L'application conserve les tours déjà notés et ne recalcule que la suite. Si vous changez significativement les réglages (nombre de joueurs, de terrains ou de tours), mieux vaut vérifier que les scores affichés correspondent toujours aux bons matchs, ou enregistrer d'abord la session actuelle dans l'historique avant de régénérer (« Nouvelle session » l'y range automatiquement dès qu'un score est saisi).
 
 **Mes données sont-elles envoyées quelque part ?**
 Non. Tout (session en cours, historique, groupes de joueurs, apparence choisie) est stocké uniquement sur votre appareil, dans le navigateur. L'application ne charge aucune ressource externe : polices et bibliothèques sont embarquées.

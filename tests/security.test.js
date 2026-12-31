@@ -26,6 +26,7 @@ function load(rel) {
 // définis à l'identique dans algorithm.js et engine.js, sont simplement
 // redéclarés par le second).
 load("js/shared/sanitize.js");
+load("js/shared/archive.js");
 load("js/app/algorithm.js");
 load("js/app/templates.js");
 load("js/tournament/engine.js");
@@ -36,7 +37,8 @@ const {
   sanitizeTournamentHistory, sanitizePlayerGroups, toScore, clampFormInt,
   buildMatchCard, buildTournamentMatchCard, wrapHideableMatch, renderBracketTreeLeaf,
   scheduleRotations, writeMatchScore, computePlayerStats, escapeHtml,
-  estimateScheduleCost, prepareSharedRotationState
+  estimateScheduleCost, prepareSharedRotationState,
+  rotationStateHasCompleteScore, tournamentStateHasCompleteScore, isSameRotationSession, upsertHistoryEntry
 } = global;
 
 const fixture = (name) => JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", name), "utf8"));
@@ -229,6 +231,42 @@ test("build APK : @capacitor/cli, core et android déclarés et installés à la
 test("manifeste : orientation libre (portrait et paysage, téléphone et tablette)", () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, "manifest.json"), "utf8"));
   assert.strictEqual(manifest.orientation, "any");
+});
+
+// ---------------------------------------------------------------------------
+// Archivage automatique dans l'historique (js/shared/archive.js)
+// ---------------------------------------------------------------------------
+
+test("archivage : une session n'est rangée qu'avec au moins un score complet", () => {
+  assert.strictEqual(rotationStateHasCompleteScore({ sc: {} }), false);
+  assert.strictEqual(rotationStateHasCompleteScore({ sc: { "0::A|B|C|D": { teamA: "A|B", 1: 11 } } }), false);
+  assert.strictEqual(rotationStateHasCompleteScore({ sc: { "0::A|B|C|D": { teamA: "A|B", 1: 11, 2: 0 } } }), true);
+  assert.strictEqual(rotationStateHasCompleteScore({ sc: { "0-0": { 1: 11, 2: 7 } } }), true, "ancienne clé positionnelle");
+  assert.strictEqual(rotationStateHasCompleteScore(sanitizeRotationState({ p: "A\nB\nC\nD", s: "x", sc: { "0-0": { 1: 11, 2: 7 } } })), true, "état nettoyé (dictionnaires sans prototype)");
+  assert.strictEqual(tournamentStateHasCompleteScore({ tournament: { pools: [{ scores: { "0-0": { a: 11, b: null } } }] } }), false);
+  assert.strictEqual(tournamentStateHasCompleteScore({ tournament: { pools: [{ scores: { "0-0": { a: 11, b: 3 } } }] } }), true);
+  assert.strictEqual(tournamentStateHasCompleteScore({ tournament: { pools: [{ scores: {} }], finalPhase: { segments: [{ scores: { 0: { a: 4, b: 11 } } }] } } }), true);
+  assert.strictEqual(tournamentStateHasCompleteScore({ tournament: null }), false);
+});
+
+test("archivage : une session par identifiant, jamais de doublon, 20 entrées au plus", () => {
+  const entry = (sid, s) => ({ seed: s, state: { sid, s } });
+  let h = [];
+  h = upsertHistoryEntry(h, entry("a", "graine"), it => isSameRotationSession(it, { sid: "a", s: "graine" }), 1000);
+  h = upsertHistoryEntry(h, entry("b", "graine"), it => isSameRotationSession(it, { sid: "b", s: "graine" }), 2000);
+  assert.deepStrictEqual(h.map(it => [it.id, it.state.sid]), [[2000, "b"], [1000, "a"]], "même graine, sessions différentes : deux entrées");
+  h = upsertHistoryEntry(h, { ...entry("a", "graine"), date: "maj" }, it => isSameRotationSession(it, { sid: "a", s: "graine" }), 3000);
+  assert.deepStrictEqual(h.map(it => [it.id, it.state.sid, it.date]), [[1000, "a", "maj"], [2000, "b", undefined]], "mise à jour en tête, identifiant conservé");
+  // Ancienne entrée sans identifiant de session : reconnue à sa graine.
+  const legacy = [{ id: 5, seed: "vieille", state: { s: "vieille" } }];
+  assert.strictEqual(upsertHistoryEntry(legacy, entry(null, "vieille"), it => isSameRotationSession(it, { sid: null, s: "vieille" }), 9).length, 1);
+  assert.strictEqual(isSameRotationSession({ seed: "vieille", state: { s: "vieille" } }, { sid: "neuf", s: "vieille" }), false);
+  // Identifiant déjà pris : décalé ; limite de 20 entrées.
+  let many = [];
+  for (let i = 0; i < 25; i++) many = upsertHistoryEntry(many, entry(`s${i}`, "g"), it => isSameRotationSession(it, { sid: `s${i}`, s: "g" }), 7);
+  assert.strictEqual(many.length, 20);
+  assert.strictEqual(new Set(many.map(it => it.id)).size, 20);
+  assert.strictEqual(many[0].state.sid, "s24");
 });
 
 test("tours lancés (st) : index 0-49 entiers, sans doublon, triés ; autre chose écarté", () => {

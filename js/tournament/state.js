@@ -189,44 +189,52 @@ function getTournamentHistory() {
 }
 
 /**
- * Enregistre l'état courant dans l'historique des tournois. Un tournoi déjà
- * enregistré une fois (même tournamentId — attribué à la génération des
- * poules) met à jour son entrée existante au lieu d'en créer une nouvelle à
- * chaque clic, comme l'historique de sessions du mode Rotation (qui, lui,
- * utilise la seed comme identifiant stable).
- * @returns {boolean} false si aucun tournoi n'est en cours (rien à enregistrer)
+ * Range un tournoi dans l'historique. Un tournoi déjà présent (même
+ * tournamentId, attribué à la génération des poules) met à jour son entrée
+ * et la remonte en tête, au lieu d'en créer une nouvelle (voir
+ * js/shared/archive.js).
+ * @param {Object} state - état Tournoi (getTournamentState ou autosave nettoyé)
+ * @param {{auto?: boolean}} [opts] - auto : archivage automatique, seulement
+ *   si le tournoi a au moins un score complet
+ * @returns {boolean} true si le tournoi a été rangé
  */
-function saveTournamentToHistory() {
-  const tournament = window.__PT_TOURNAMENT__;
+function storeTournamentInHistory(state, { auto = false } = {}) {
+  const tournament = state?.tournament;
   if (!tournament) return false;
+  if (auto && !tournamentStateHasCompleteScore(state)) return false;
 
   // Compatibilité : un tournoi généré avant l'introduction de tournamentId
   // en reçoit un à la volée, pour que les sauvegardes suivantes le retrouvent.
   if (!tournament.tournamentId) tournament.tournamentId = Date.now();
 
-  const history = getTournamentHistory();
-  const dateStr = new Date().toLocaleDateString("fr-FR", {
-    day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"
-  });
-
-  const existingIndex = history.findIndex(item => item.tournamentId === tournament.tournamentId);
-
-  const newItem = {
-    id: existingIndex !== -1 ? history[existingIndex].id : Date.now(),
+  const entry = {
     tournamentId: tournament.tournamentId,
-    date: dateStr,
+    date: historyDateLabel(),
     teamsCount: tournament.teams?.length || 0,
     numPools: tournament.numPools || 1,
-    state: getTournamentState()
+    state
   };
-
-  if (existingIndex !== -1) history.splice(existingIndex, 1);
-
-  history.unshift(newItem);
-  const trimmedHistory = history.slice(0, 20);
-  appStorage.setItem(TOURNAMENT_HISTORY_KEY, JSON.stringify(trimmedHistory));
-  renderTournamentHistory(trimmedHistory);
+  const history = upsertHistoryEntry(getTournamentHistory(), entry, item => item.tournamentId === tournament.tournamentId, Date.now());
+  appStorage.setItem(TOURNAMENT_HISTORY_KEY, JSON.stringify(history));
+  renderTournamentHistory(history);
   return true;
+}
+
+/**
+ * Bouton « Enregistrer dans l'historique ».
+ * @returns {boolean} false si aucun tournoi n'est en cours (rien à enregistrer)
+ */
+function saveTournamentToHistory() {
+  return storeTournamentInHistory(getTournamentState());
+}
+
+/**
+ * Archivage automatique du tournoi affiché, juste avant qu'il soit remplacé
+ * (nouvelles poules, chargement depuis l'historique).
+ * @returns {boolean} true s'il a été rangé
+ */
+function archiveCurrentTournament() {
+  return storeTournamentInHistory(getTournamentState(), { auto: true });
 }
 
 /**
@@ -239,7 +247,7 @@ function renderTournamentHistory(history = getTournamentHistory()) {
   const btnClear = document.getElementById("clearTournamentHistoryBtn");
   if (btnClear) btnClear.disabled = !history.length;
   if (!history.length) {
-    elTournamentHistoryList.innerHTML = `<p class="subtle">Aucun tournoi enregistré pour l'instant. Utilisez « Enregistrer dans l'historique » sur le tournoi en cours pour le retrouver ici.</p>`;
+    elTournamentHistoryList.innerHTML = `<p class="subtle">Aucun tournoi enregistré pour l'instant. Un tournoi avec au moins un score y est rangé automatiquement quand vous en démarrez un autre.</p>`;
     return;
   }
 

@@ -36,7 +36,11 @@ window.addEventListener("DOMContentLoaded", () => {
       if (sharedData.length > MAX_SHARED_DATA_LENGTH) throw new Error("Lien de partage trop long.");
       const jsonString = LZString.decompressFromEncodedURIComponent(sharedData);
       const report = {};
-      applyTournamentState(JSON.parse(jsonString), report);
+      const parsed = JSON.parse(jsonString);
+      // Le tournoi en cours sur cet appareil est rangé dans l'historique
+      // avant d'être remplacé par celui du lien (voir js/shared/archive.js).
+      archiveSavedTournament();
+      applyTournamentState(parsed, report);
       if (report.clamped) showTournamentImportClampedWarning();
       autoSaveTournamentState();
     } catch (e) {
@@ -61,3 +65,13 @@ window.addEventListener("DOMContentLoaded", () => {
   // Écran et phase à afficher (voir navigation.js), une fois l'état restauré.
   initTournamentNavigation();
 });
+
+/** Range dans l'historique le tournoi de l'autosave, une fois nettoyé. */
+function archiveSavedTournament() {
+  try {
+    const raw = JSON.parse(appStorage.getItem(TOURNAMENT_STORAGE_KEY) || "null");
+    if (raw) storeTournamentInHistory(sanitizeTournamentState(raw), { auto: true });
+  } catch {
+    // Autosave illisible : rien à ranger.
+  }
+}

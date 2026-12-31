@@ -196,8 +196,10 @@ test("ancienne session rechargée depuis l'historique après d'autres sessions :
     for (let r = 0; r < 5; r++) await scoreRound(page, r);
   }
 
+  // Les sessions suivantes ont été rangées automatiquement à chaque
+  // « Nouvelle session » : la session A est la plus ancienne (en bas).
   await goTo(page, "historique");
-  await page.locator(".load-hist-btn").first().click();
+  await page.locator(".load-hist-btn").last().click();
   await expect(page.locator('[data-screen="jouer"]')).toBeVisible();
   expect(await scheduleText(page)).toEqual(planningA);
   const filled = await page.locator("#schedule .score-input").evaluateAll(els => els.filter(e => e.value !== "").length);

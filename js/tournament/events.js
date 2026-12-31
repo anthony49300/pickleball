@@ -262,7 +262,7 @@ btnGeneratePools.addEventListener("click", async () => {
 
   if (tournamentHasAnyScore(window.__PT_TOURNAMENT__)) {
     const confirmed = await confirmModal(
-      "Des scores sont déjà saisis pour ce tournoi. Régénérer les poules maintenant les effacera. Continuer ?",
+      "Des scores sont déjà saisis pour ce tournoi. Régénérer les poules les effacera de l'écran ; si au moins un match est terminé, le tournoi est d'abord rangé automatiquement dans l'historique. Continuer ?",
       { title: "Régénérer les poules ?", confirmText: "Régénérer", icon: "⚠️" }
     );
     if (!confirmed) return;
@@ -287,6 +287,7 @@ btnGeneratePools.addEventListener("click", async () => {
   const pools = buildPools(teams, numPools, mode, null, window.__PT_TEAM_LEVELS__);
   const courtNames = parseCourtNames(elCourtNames.value);
   const courtAllocation = allocateCourtsToPools(pools, numCourts);
+  archiveCurrentTournament();
   window.__PT_TOURNAMENT__ = { tournamentId: Date.now(), teams, numPools, qualifiersPerPool, poolAssignMode: mode, numCourts, courtNames, courtAllocation, pools, forfeitedTeamIds: [], hiddenPoolIndices: [], hiddenMatchKeys: [] };
 
   elManualAssignSection.hidden = true;
@@ -323,6 +324,7 @@ btnConfirmManualAssign.addEventListener("click", () => {
   const pools = buildPools(teams, numPools, "manual", manualPoolIndexByTeamId);
   const courtNames = parseCourtNames(elCourtNames.value);
   const courtAllocation = allocateCourtsToPools(pools, numCourts);
+  archiveCurrentTournament();
   window.__PT_TOURNAMENT__ = { tournamentId: Date.now(), teams, numPools, qualifiersPerPool, poolAssignMode: "manual", numCourts, courtNames, courtAllocation, pools, forfeitedTeamIds: [], hiddenPoolIndices: [], hiddenMatchKeys: [] };
 
   elManualAssignSection.hidden = true;
@@ -862,6 +864,9 @@ if (elTournamentHistoryList) {
     let history = getTournamentHistory();
 
     if (e.target.classList.contains("load-tournament-hist-btn")) {
+      // Le tournoi affiché est d'abord rangé (son entrée peut être celle
+      // qu'on charge : on relit alors l'historique).
+      if (archiveCurrentTournament()) history = getTournamentHistory();
       const item = history.find(x => x.id === id);
       if (item) {
         applyTournamentState(item.state);
