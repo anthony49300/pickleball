@@ -9,7 +9,7 @@
   "display": "standalone",
   "background_color": "#0b131d",
   "theme_color": "#0b131d",
-  "orientation": "portrait",
+  "orientation": "any",
   "categories": ["sports", "utilities"],
   "icons": [
     {

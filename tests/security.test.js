@@ -226,6 +226,11 @@ test("build APK : @capacitor/cli, core et android déclarés et installés à la
   assert.strictEqual(new Set(installed).size, 1, `versions du lockfile différentes : ${installed.join(", ")}`);
 });
 
+test("manifeste : orientation libre (portrait et paysage, téléphone et tablette)", () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, "manifest.json"), "utf8"));
+  assert.strictEqual(manifest.orientation, "any");
+});
+
 test("tours lancés (st) : index 0-49 entiers, sans doublon, triés ; autre chose écarté", () => {
   const clean = sanitizeRotationState({ p: "A", st: [3, 1, 1, "2", -1, 50, 2.5, PAYLOAD, 0] });
   assert.deepStrictEqual(clean.st, [0, 1, 3]);

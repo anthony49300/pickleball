@@ -1411,6 +1411,56 @@ input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; marg
   .grab { display: none; }
 }
 
+/* =============================================================================
+   BORD DE TERRAIN : tablette avec 3 terrains ou plus, téléphone en paysage
+============================================================================= */
+/* Trois terrains ou plus (tablette en paysage, ordinateur) : les terrains
+   prennent toute la largeur, sur 2 ou 3 colonnes, pour être tous visibles
+   d'un coup d'œil ; « En pause » et « Ensuite » passent dessous. */
+@media (min-width: 900px) {
+  .play-grid:has(> .courts > :nth-child(3)) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "courts courts" "bench next";
+  }
+  .play-grid:has(> .courts > :nth-child(3)) .courts { grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
+  .play-grid:has(> .courts > :nth-child(3)) .bench-card { flex-direction: row; align-items: center; }
+  .play-grid:has(> .courts > :nth-child(3)) .score-ctl input.score-input { width: 48px; }
+}
+
+/* Écran bas (téléphone en paysage) : barre du haut, navigation et barre
+   d'action resserrées, pour qu'au moins une carte de match tienne en entier
+   entre elles. Les zones tactiles restent d'au moins 40 px. */
+@media (orientation: landscape) and (max-height: 500px) {
+  :root { --topbar-h: 46px; --tabbar-h: 48px; }
+  .topbar { padding-top: calc(3px + env(safe-area-inset-top, 0px)); padding-bottom: 3px; }
+  .mode-pill { padding: 5px 10px 5px 12px; }
+  .screens { padding-top: 8px; }
+  .screen { gap: 10px; }
+  .round-bar { gap: 8px; }
+  .round-nav { width: 40px; height: 40px; }
+  .round-title { display: flex; align-items: baseline; gap: 10px; }
+  .round-num, :root[data-skin="score"] .round-num { font-size: 1.3rem; }
+  .dot { height: 16px; }
+  .play-grid, .courts { gap: 10px; }
+  .bench-card { padding: 6px 12px; }
+  .court-strip { padding: 5px 12px; }
+  .team-row { padding: 6px 12px; }
+  .next-card { padding: 8px 12px; }
+  /* Barre d'action sur une ligne : la note à gauche, le bouton à droite. */
+  .cta-bar { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; padding: 8px 16px 6px; }
+  .cta-bar > .cta, .cta-bar > .cta-row { grid-column: 2; grid-row: 1; }
+  .cta-bar > .cta { width: auto; min-width: 220px; }
+  .cta { padding: 10px 18px; }
+  .cta-note { grid-column: 1; grid-row: 1; text-align: left; }
+}
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 899px) {
+  .tabbar { padding-top: 3px; padding-bottom: calc(3px + env(safe-area-inset-bottom, 0px)); }
+  .tab { flex-direction: row; justify-content: center; gap: 4px; padding: 0; max-width: 200px; }
+  .tab-ic { width: 48px; height: 40px; }
+  .tab-badge { position: static; }
+  .courts { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
