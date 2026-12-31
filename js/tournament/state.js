@@ -52,7 +52,7 @@ function autoSaveTournamentState() {
         elAutosaveBadge.classList.remove("save-badge-pulse");
       }, 900);
     }
-  } catch (e) {
+  } catch {
     if (elAutosaveBadge) {
       clearTimeout(tournamentSaveBadgePulseTimer);
       elAutosaveBadge.classList.remove("save-badge-pulse");

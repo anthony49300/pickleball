@@ -893,12 +893,11 @@ function scheduleRotations(players, numCourts, numRounds, seedText, options, pre
     let need = 4 * targetMatches;
     let benchesNeeded = activePlayers.length - need;
 
-    let matches = [];
+    let matches;
     let benched = [];
 
     // Cas spécifique : 6 joueurs et au moins 2 terrains -> 1 Double (4 j.) + 1 Simple (2 j.) = 0 personne sur le banc
     if (numCourts >= 2 && activePlayers.length === 6) {
-      benchesNeeded = 0;
       benched = [];
 
       // Évaluation des 15 duos possibles en simple pour éviter le blocage en duos fixes

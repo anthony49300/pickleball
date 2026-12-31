@@ -92,7 +92,7 @@ btnImportGroup.addEventListener("click", async () => {
   const groupId = elImportGroupSelect.value;
   if (!groupId) return;
 
-  let groups = [];
+  let groups;
   try {
     groups = sanitizePlayerGroups(JSON.parse(appStorage.getItem("pb_player_groups") || "[]"));
   } catch {

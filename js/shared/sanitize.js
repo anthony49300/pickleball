@@ -352,7 +352,7 @@ function countPlayerNames(text) {
 function prepareSharedRotationState(raw, recipient = null) {
   const report = {};
   const state = sanitizeRotationState(raw, report);
-  let own = {};
+  let own;
   try {
     own = recipient ? sanitizeRotationState(recipient) : {};
   } catch {

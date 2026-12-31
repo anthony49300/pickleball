@@ -89,7 +89,7 @@ function renderIndividualPlayerLevels() {
  * enregistrés par le mode Rotation (localStorage partagé entre les deux pages).
  */
 function renderImportGroupOptions() {
-  let groups = [];
+  let groups;
   try {
     groups = sanitizePlayerGroups(JSON.parse(appStorage.getItem("pb_player_groups") || "[]"));
   } catch {
